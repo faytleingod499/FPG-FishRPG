@@ -1,0 +1,186 @@
+extends SceneTree
+# Two copies of the mod, two real player scenes, one fake lobby. Run inside the decompiled game (tests/run.sh).
+var fails = 0
+var passes = 0
+var lobby = {}
+var a
+var b
+var pa
+var pb
+var stage
+
+func ok(cond, what):
+	if cond:
+		passes += 1
+		print("ok   " + what)
+	else:
+		fails += 1
+		print("FAIL " + what)
+
+func _init():
+	call_deferred("run")
+
+func wait(seconds):
+	return create_timer(seconds)
+
+func make_hud():
+	var hud = CanvasLayer.new()
+	hud.set_script(load("res://tests/stub_hud.gd"))
+	var main = Control.new()
+	main.name = "main"
+	main.anchor_right = 1
+	main.anchor_bottom = 1
+	main.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	hud.add_child(main)
+	var in_game = Control.new()
+	in_game.name = "in_game"
+	in_game.anchor_right = 1
+	in_game.anchor_bottom = 1
+	in_game.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	main.add_child(in_game)
+	root.add_child(hud)
+	return hud
+
+func make_player(id, at):
+	var p = load("res://Scenes/Entities/Player/player.tscn").instance()
+	p.controlled = false
+	p.owner_id = id
+	p.actor_id = 1000 + id
+	stage.add_child(p)
+	p.global_transform.origin = at
+	return p
+
+func box(size, at, color):
+	var body = StaticBody.new()
+	var shape = CollisionShape.new()
+	shape.shape = BoxShape.new()
+	shape.shape.extents = size * 0.5
+	body.add_child(shape)
+	var mesh = MeshInstance.new()
+	mesh.mesh = CubeMesh.new()
+	mesh.mesh.size = size
+	var mat = SpatialMaterial.new()
+	mat.albedo_color = color
+	mat.flags_unshaded = true
+	mesh.material_override = mat
+	body.add_child(mesh)
+	body.collision_layer = 0x7fffffff
+	stage.add_child(body)
+	body.global_transform.origin = at
+	return body
+
+func run():
+	var network = root.get_node("Network")
+	var data = root.get_node("PlayerData")
+	var globals = root.get_node("Globals")
+	network.STEAM_LOBBY_ID = 0
+	network.PLAYING_OFFLINE = true
+	network.OWNED_ACTORS = []
+	network.STEAM_ID = 1
+	stage = Spatial.new()
+	root.add_child(stage)
+	box(Vector3(60, 1, 60), Vector3(0, -0.5, 0), Color("6f8f5f"))
+	pa = make_player(1, Vector3(0, 1.0, 0))
+	pb = make_player(2, Vector3(1.5, 1.0, 0.5))
+	var vanilla = make_player(3, Vector3(-8, 1.0, -8))
+	yield(wait(1.0), "timeout")
+
+	var fish = []
+	for id in globals.item_data:
+		if globals.item_data[id]["file"].category == "fish" and globals.item_data[id]["file"].icon != null:
+			fish.append(id)
+	fish.sort()
+	data.inventory = [{"id": fish[3], "ref": 11, "size": globals.item_data[fish[3]]["file"].average_size, "quality": 0, "tags": []},
+		{"id": fish[9], "ref": 12, "size": globals.item_data[fish[9]]["file"].average_size * 1.5, "quality": 1, "tags": []}]
+
+	var Spy = load("res://tests/spy.gd")
+	var ha = make_hud()
+	var hb = make_hud()
+	a = Spy.new()
+	b = Spy.new()
+	root.add_child(a)
+	root.add_child(b)
+	a.setup(lobby, 1, pa, ha)
+	b.setup(lobby, 2, pb, hb)
+	yield(wait(1.0), "timeout")
+
+	ok(a.music.stream != null and a.music.stream.loop and abs(a.music.stream.get_length() - 39.51) < 0.05, "music loads and loops")
+	ok(lobby[1].has("fishrpg_s") and lobby[2].has("fishrpg_s"), "both publish stats")
+
+	var camera = Camera.new()
+	stage.add_child(camera)
+	camera.global_transform.origin = Vector3(0, 4, 10)
+	camera.look_at(Vector3(0, 1, 0), Vector3.UP)
+	camera.current = true
+	pa.camera = camera
+	yield(self, "idle_frame")
+	ok(a._player_at(camera.unproject_position(pb.global_transform.origin)) == 2, "clicking on a player finds them")
+	ok(a._player_at(Vector2(2, 2)) == 0, "clicking empty space finds nobody")
+
+	a._select(3)
+	ok(a.ui.challenge.disabled and "No FishRPG" in a.ui.t_stats.text, "player without the mod: no stats, no challenge")
+	a._select(2)
+	ok(not a.ui.challenge.disabled and "Fish caught" in a.ui.t_stats.text, "mod player: stats and challenge")
+
+	a._on_challenge()
+	yield(wait(0.6), "timeout")
+	ok(b.ui.invite.visible and "Fayt challenges" in b.ui.invite_text.text, "Bob sees the challenge")
+	b._on_decline()
+	yield(wait(0.6), "timeout")
+	ok(a.phase == "idle" and not b.ui.invite.visible, "decline ends it")
+
+	a._select(2)
+	a._on_challenge()
+	yield(wait(0.6), "timeout")
+	var challenger_at = pa.global_transform.origin
+	b._on_accept()
+	yield(wait(1.5), "timeout")
+	ok(a.phase == "battle" and b.phase == "battle", "accept starts the battle on both sides")
+	var flat = pa.global_transform.origin - pb.global_transform.origin
+	flat.y = 0
+	ok(abs(flat.length() - 6.0) < 0.1, "players stand 6 apart (%.2f)" % flat.length())
+	ok(pa.global_transform.origin.distance_to(challenger_at) < 0.05, "challenger stays put")
+	ok((-pa.global_transform.basis.z).dot(-flat.normalized()) > 0.99 and (-pb.global_transform.basis.z).dot(flat.normalized()) > 0.99, "they face each other")
+	ok(a.fish_nodes.size() == 2 and b.fish_nodes.size() == 2, "two fish shown to each")
+	ok(a.my_fish.id in [fish[3], fish[9]] and a.foe_fish.id == b.my_fish.id and b.foe_fish.id == a.my_fish.id, "fish come from the inventory and agree")
+	ok(a.music.playing and b.music.playing, "music plays")
+	ok(not a.ui.attack.disabled and b.ui.attack.disabled, "challenger goes first")
+
+	b._on_attack()
+	ok(b.my_attacks == 0, "cannot attack out of turn")
+	a._on_attack()
+	ok("can't speak English" in a.ui.b_text.text, "attack line shown to the attacker")
+	yield(wait(0.6), "timeout")
+	ok(b.ui.b_text.text.begins_with("Fayt's ") and "can't speak English" in b.ui.b_text.text, "and to the opponent")
+	ok(b.ui.attack.disabled, "short pause before the reply")
+	yield(wait(2.2), "timeout")
+	ok(not b.ui.attack.disabled and a.ui.attack.disabled, "turn passes to Bob")
+	b._on_attack()
+	yield(wait(2.8), "timeout")
+	ok(a.ui.b_text.text.begins_with("Bob's ") and not a.ui.attack.disabled, "and back to Fayt")
+
+	var held = pb.global_transform.origin
+	pb.global_transform.origin += Vector3(1, 0, 1)
+	yield(self, "idle_frame")
+	yield(self, "idle_frame")
+	ok(pb.global_transform.origin.distance_to(held) < 0.05, "pinned on the spot during battle")
+
+	b._on_run()
+	yield(wait(1.6), "timeout")
+	ok(a.phase == "idle" and b.phase == "idle" and not a.ui.battle.visible, "run away ends it for both")
+	ok(a.fish_nodes.empty() and not a.music.playing and not b.music.playing, "fish and music are gone")
+
+	ok(a._decode("garbage").empty() and a._decode("1|in|1|5|0|nope|9|0").fish.empty(), "bad data ignored")
+	ok(a._decode("1|in|1|5|0|%s|999999999|77" % fish[3]).fish.size <= globals.item_data[fish[3]]["file"].average_size * 6.0, "fish size clamped")
+
+	a._select(2)
+	a._on_challenge()
+	yield(wait(0.6), "timeout")
+	b._on_accept()
+	yield(wait(1.0), "timeout")
+	pb.free()
+	yield(wait(0.6), "timeout")
+	ok(a.phase == "idle", "opponent leaving ends the battle")
+
+	print("SUMMARY %d passed, %d failed" % [passes, fails])
+	quit()

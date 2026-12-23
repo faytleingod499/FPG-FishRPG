@@ -1,0 +1,10 @@
+{
+    "Id": "FishRPG",
+    "PackPath": "FishRPG.pck",
+    "Metadata": {
+        "Name": "FishRPG",
+        "Author": "Fayt",
+        "Version": "1.0.0",
+        "Description": "MMORPG style screen: smaller chat and hotbar, your level frame, click players to see stats, and challenge them to a very serious fish battle. This mod was coded with AI."
+    }
+}
