@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.7.1
+- The overflow damage is now 4096, the number that really wraps to 0 in 12 bits.
+
 ## 1.7.0
 - New Attack results: trash, sharks, manta rays and stingrays each get their own line, plus a random damage overflow.
 
