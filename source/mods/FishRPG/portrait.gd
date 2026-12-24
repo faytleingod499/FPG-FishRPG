@@ -4,8 +4,11 @@ extends Control
 const SIZE = 104.0
 const RING = Color("d5aa73")
 const BACK = Color("9fd0e0")
+const VIEW = 2.9           # world units across the picture at normal size
+const LIFT = 0.9           # aim this far above the hips, so hats fit
 
 var viewport = null
+var camera = null
 var model = null
 var shown = null
 
@@ -29,13 +32,10 @@ func _ready():
 	var env = WorldEnvironment.new()
 	env.environment = load("res://Assets/world_env.tres")
 	viewport.add_child(env)
-	var camera = Camera.new()
+	camera = Camera.new()
 	viewport.add_child(camera)
 	camera.projection = Camera.PROJECTION_ORTHOGONAL
-	camera.size = 2.55
-	# the player faces -Z, so look at them from there, a little to one side
-	var from = Vector3(0, 0.3, -6).rotated(Vector3.UP, deg2rad(18))
-	camera.look_at_from_position(from, Vector3(0, 0.3, 0), Vector3.UP)
+	camera.size = VIEW
 	camera.current = true
 
 	var picture = TextureRect.new()
@@ -78,11 +78,42 @@ func show_look(cosmetics):
 		model.remove_from_group("actor")
 		model.set_physics_process(false)
 		model.set_process(false)
+		# nothing else would hide the bobber and the other fishing markers
+		for child in model.get_children():
+			if child is Spatial and child.name != "body":
+				child.visible = false
 	shown = cosmetics.duplicate(true)
 	model._update_cosmetics(cosmetics.duplicate(true))
 
 
+# Point the camera from where the character's own bones are, so it is in front of
+# them and at the right height however the copy ends up turned or placed.
+func _aim():
+	if not is_instance_valid(model):
+		return
+	var skeleton = model.get_node_or_null("body/player_body/Armature/Skeleton")
+	if skeleton == null:
+		return
+	var hips = skeleton.find_bone("pelvis")
+	var left = skeleton.find_bone("arm.l")
+	var right = skeleton.find_bone("arm.r")
+	if hips < 0 or left < 0 or right < 0:
+		return
+	var space = skeleton.global_transform
+	var across = space.xform(skeleton.get_bone_global_pose(right).origin) - space.xform(skeleton.get_bone_global_pose(left).origin)
+	across.y = 0
+	if across.length() < 0.001:
+		return
+	var front = Vector3.UP.cross(across.normalized())
+	var size = space.basis.y.length()
+	var target = space.xform(skeleton.get_bone_global_pose(hips).origin) + Vector3.UP * LIFT * size
+	camera.size = VIEW * size
+	# a little to one side
+	camera.look_at_from_position(target + front.rotated(Vector3.UP, deg2rad(18)) * 6.0, target, Vector3.UP)
+
+
 func _process(_delta):
+	_aim()
 	var mode = Viewport.UPDATE_ALWAYS if is_visible_in_tree() else Viewport.UPDATE_DISABLED
 	if viewport.render_target_update_mode != mode:
 		viewport.render_target_update_mode = mode

@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.5.1
+- Portraits face the front and stay in frame.
+- The fishing bobber no longer shows in portraits.
+
 ## 1.5.0
 - Square minimap in the top left corner.
 - No moving at all during a battle.

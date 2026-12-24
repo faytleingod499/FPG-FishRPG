@@ -142,6 +142,13 @@ func run():
 	ok(a.ui.challenge.disabled and "No FishRPG" in a.ui.t_stats.text, "player without the mod: no stats, no challenge")
 	ok(a.ui.t_money.text == "$??" and is_instance_valid(a.ui.t_portrait.model), "player without the mod still has a portrait")
 	ok(is_instance_valid(a.ui.me_portrait.model) and not a.ui.me_portrait.model.is_in_group("player"), "portrait is not counted as a player")
+	var pic = a.ui.me_portrait
+	ok(not pic.model.get_node("bobber").visible, "no bobber in the portrait")
+	pic.model.get_node("body").transform = Transform()
+	pic._aim()
+	var sk = pic.model.get_node("body/player_body/Armature/Skeleton")
+	var right = sk.global_transform.xform(sk.get_bone_global_pose(sk.find_bone("arm.r")).origin) - sk.global_transform.xform(sk.get_bone_global_pose(sk.find_bone("arm.l")).origin)
+	ok(pic.camera.global_transform.basis.x.dot(right) < 0.0, "portrait camera stays in front of a turned copy")
 	ok(a._money(0) == "$0" and a._money(1234567) == "$1,234,567" and a._money(12650) == "$12,650", "money is written with commas")
 	a._select(2)
 	a._process(0.0)
