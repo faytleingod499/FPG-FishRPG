@@ -8,12 +8,19 @@ const BORDER = Color("d5aa73")
 const SEA = Color("3d6f8f")
 const WATER = Color("4f8fb0")
 const INDOORS = Color("101c31")
+const CHECK_MS = 1000      # pause between looks for changes to the map (snow on or off)
+const PER_FRAME = 150      # nodes looked at per frame, so the check never causes a hitch
 
 var cache = {}             # zone name -> {texture, area (Rect2 in world x/z)}
 var zone_name = ""
 var at = Vector2.ZERO
 var facing = Vector2(0, -1)
 var busy = false
+var next_check = 0
+var to_visit = []          # the check in progress, spread over frames
+var seen = []
+var checking = ""
+var pending = 0            # a changed look, waiting to be seen a second time
 
 
 func _init():
@@ -27,8 +34,11 @@ func track(zone, position, forward):
 	at = Vector2(position.x, position.z)
 	facing = Vector2(forward.x, forward.z).normalized()
 	zone_name = str(zone.name)
-	if not cache.has(zone_name) and not busy:
-		_photograph(zone)
+	if not busy:
+		if not cache.has(zone_name):
+			_photograph(zone)
+		else:
+			_check(zone)
 	update()
 
 
@@ -36,14 +46,68 @@ func _meshes(zone):
 	var found = []
 	var stack = [zone]
 	while not stack.empty():
-		var node = stack.pop_back()
-		if node is Spatial and not node.visible:
-			continue
-		for child in node.get_children():
-			stack.append(child)
-		if (node is MeshInstance and node.mesh != null) or (node is MultiMeshInstance and node.multimesh != null):
-			found.append(node)
+		_visit(stack.pop_back(), stack, found)
 	return found
+
+
+func _visit(node, stack, found):
+	# the wind streaks come and go all the time
+	if node.name == "particles" or (node is Spatial and not node.visible):
+		return
+	for child in node.get_children():
+		stack.append(child)
+	if (node is MeshInstance and node.mesh != null) or (node is MultiMeshInstance and node.multimesh != null):
+		found.append(node)
+
+
+# The look changes whenever a mesh is added, removed, hidden or given another material.
+func _note(node, into):
+	into.append(node.get_instance_id())
+	var mesh = node.mesh if node is MeshInstance else node.multimesh.mesh
+	var materials = [node.material_override]
+	if node is MeshInstance:
+		for i in node.get_surface_material_count():
+			materials.append(node.get_surface_material(i))
+	elif mesh != null:
+		for i in mesh.get_surface_count():
+			materials.append(mesh.surface_get_material(i))
+	for material in materials:
+		into.append(material.get_instance_id() if material != null else 0)
+
+
+func _look(nodes):
+	var ids = []
+	for node in nodes:
+		_note(node, ids)
+	return ids.hash()
+
+
+func _check(zone):
+	if checking != zone_name:
+		to_visit = []
+		checking = zone_name
+		next_check = 0
+	if to_visit.empty():
+		if OS.get_ticks_msec() < next_check:
+			return
+		to_visit = [zone]
+		seen = []
+	var found = []
+	for i in PER_FRAME:
+		if to_visit.empty():
+			break
+		var node = to_visit.pop_back()
+		if is_instance_valid(node):
+			_visit(node, to_visit, found)
+	for node in found:
+		_note(node, seen)
+	if to_visit.empty():
+		next_check = OS.get_ticks_msec() + CHECK_MS
+		var look = seen.hash()
+		# only a change that stays: passing effects must not retake the picture over and over
+		if look != cache[zone_name].look and look == pending:
+			_photograph(zone) # the old picture stays up until the new one is ready
+		pending = look
 
 
 func _photograph(zone):
@@ -59,7 +123,9 @@ func _photograph(zone):
 	flat.albedo_color = WATER
 	var bounds = null
 	var back = SEA
-	for node in _meshes(zone):
+	var nodes = _meshes(zone)
+	var look = _look(nodes)
+	for node in nodes:
 		var path = str(zone.get_path_to(node)).to_lower()
 		# the open sea is the background colour
 		if "ocean" in path:
@@ -87,7 +153,7 @@ func _photograph(zone):
 	if bounds == null:
 		viewport.free()
 		busy = false
-		cache[name] = {"texture": null, "area": Rect2(), "back": back}
+		cache[name] = {"texture": null, "area": Rect2(), "back": back, "look": look}
 		return
 
 	var side = max(bounds.size.x, bounds.size.z) + 4.0
@@ -116,7 +182,7 @@ func _photograph(zone):
 	if image != null and not image.is_empty():
 		texture = ImageTexture.new()
 		texture.create_from_image(image, Texture.FLAG_FILTER)
-	cache[name] = {"texture": texture, "back": back, "area": Rect2(middle.x - side * 0.5, middle.z - side * 0.5, side, side)}
+	cache[name] = {"texture": texture, "back": back, "look": look, "area": Rect2(middle.x - side * 0.5, middle.z - side * 0.5, side, side)}
 	viewport.queue_free()
 	busy = false
 	update()

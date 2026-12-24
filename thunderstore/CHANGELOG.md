@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.5.2
+- The minimap updates when the map changes, such as snow turning on or off.
+
 ## 1.5.1
 - Portraits face the front and stay in frame.
 - The fishing bobber no longer shows in portraits.
