@@ -106,6 +106,14 @@ func run():
 	yield(wait(1.0), "timeout")
 
 	ok(a.streams.size() == a.TRACKS.size() and a.streams[0].loop and abs(a.streams[0].get_length() - 39.51) < 0.05, "music loads and loops")
+	ok(a.streams.size() == 2 and a.streams[1].loop and abs(a.streams[1].get_length() - 64.66) < 0.05, "second song loads and loops")
+	var heard = []
+	for id in [10, 11]:
+		a.battle_id = id
+		a._start_music()
+		heard.append(a.music.stream)
+	ok(heard[0] != heard[1], "the battle number picks the song")
+	a.music.stop()
 	ok(lobby[1].has("fishrpg_s") and lobby[2].has("fishrpg_s"), "both publish stats")
 
 	var camera = Camera.new()

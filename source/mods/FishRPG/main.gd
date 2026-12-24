@@ -3,12 +3,12 @@ extends Node
 # and a joke turn based "fish battle". Players with the mod talk through their
 # own Steam lobby member data, so players without it see nothing unusual.
 
-const VERSION = "1.2.0"
+const VERSION = "1.3.0"
 const KEY_STATS = "fishrpg_s"
 const KEY_BATTLE = "fishrpg"
 const DIR = "res://mods/FishRPG/"
 # battle music, each cut to loop; every battle picks one (add new songs here and in pack.gd)
-const TRACKS = ["battle_music.oggdata"]
+const TRACKS = ["battle_music.oggdata", "battle_music_2.oggdata"]
 const Portrait = preload("res://mods/FishRPG/portrait.gd")
 const CARD_GAP = 20.0
 # further than walking can get you in one frame: something else moved you

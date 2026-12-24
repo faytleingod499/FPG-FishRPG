@@ -5,7 +5,7 @@ func _init():
 	var repo = OS.get_environment("REPO")
 	var packer = PCKPacker.new()
 	packer.pck_start(repo + "/package/FishRPG/FishRPG.pck", 32)
-	for name in ["main.gd", "portrait.gd", "battle_music.oggdata"]:
+	for name in ["main.gd", "portrait.gd", "battle_music.oggdata", "battle_music_2.oggdata"]:
 		var error = packer.add_file("res://mods/FishRPG/" + name, repo + "/source/mods/FishRPG/" + name)
 		if error != OK:
 			print("MISSING ", name)

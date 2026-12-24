@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """Cut a song so its end runs seamlessly into its start.
-usage: loop.py song.mp3 start_seconds end_seconds out.oggdata
-The last 60 ms are crossfaded (equal power) into the audio just before start."""
+usage: loop.py song.mp3 start_seconds end_seconds out.oggdata [crossfade_ms]
+The last 60 ms (or crossfade_ms) are crossfaded (equal power) into the audio just
+before start. Use a few ms when there is only silence before start."""
 import os, subprocess, sys, tempfile
 import numpy as np
 from scipy.io import wavfile
@@ -14,8 +15,8 @@ rate, x = wavfile.read(wav)
 x = x.astype(np.float64)
 if x.ndim == 1:
     x = x[:, None]
-a, b, fade = int(start * rate), int(end * rate), int(0.06 * rate)
-assert a >= fade and b <= len(x), "start must be at least 0.06 s and end inside the song"
+a, b, fade = int(start * rate), int(end * rate), int((float(sys.argv[5]) if len(sys.argv) > 5 else 60) / 1000 * rate)
+assert a >= fade and b <= len(x), "start must be at least one crossfade in, and end inside the song"
 y = x[a:b].copy()
 t = np.linspace(0, np.pi / 2, fade)[:, None]
 y[-fade:] = y[-fade:] * np.cos(t) + x[a - fade:a] * np.sin(t)
