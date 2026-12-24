@@ -3,7 +3,7 @@ extends Node
 # and a joke turn based "fish battle". Players with the mod talk through their
 # own Steam lobby member data, so players without it see nothing unusual.
 
-const VERSION = "1.7.3"
+const VERSION = "1.8.0"
 const KEY_STATS = "fishrpg_s"
 const KEY_BATTLE = "fishrpg"
 const DIR = "res://mods/FishRPG/"
@@ -17,6 +17,7 @@ const Point = preload("res://mods/FishRPG/point.gd")
 const CARD_GAP = 20.0
 # further than walking can get you in one frame: something else moved you
 const MOVED_DISTANCE = 1.0
+const SWAP_PAUSE = 1.0        # no button mashing on New Fish
 
 const SHARKS = ["fish_ocean_greatwhiteshark", "fish_ocean_hammerhead_shark", "fish_lake_bullshark", "fish_ocean_dogfish"]
 const RAYS = ["fish_ocean_manta_ray", "fish_ocean_golden_manta_ray", "fish_ocean_stingray"]
@@ -463,6 +464,7 @@ func _build_ui():
 	ui.b_turn = _label(battle, ICE, true)
 	var moves = _row(battle)
 	ui.attack = _button(moves, "Attack", "_on_attack")
+	ui.new_fish = _button(moves, "New Fish", "_on_new_fish")
 	ui.run = _button(moves, "Run away", "_on_run")
 	battle.hide()
 	_update_unit_frame()
@@ -811,9 +813,18 @@ func _read_others():
 	elif phase == "battle":
 		if not mine or state.verb != "in":
 			_end_battle(_name_of(foe_id) + " ran away.", true)
+			return
 		elif player.global_transform.origin.distance_to(others[foe_id].global_transform.origin) > BREAK_DISTANCE and phase_time > 5.0:
 			_end_battle("You got separated.", true)
-		elif state.attacks > foe_attacks:
+			return
+		# a swap comes first: an attack read at the same time was made with the new fish
+		if not state.fish.empty() and not _same_fish(state.fish, foe_fish):
+			var old = foe_fish
+			foe_fish = state.fish
+			_update_title()
+			ui.b_text.text = "%s calls back the %s and sends out a %s!" % [_name_of(foe_id), _fish_name(old), _fish_name(foe_fish)]
+			_redraw_fish()
+		if state.attacks > foe_attacks:
 			foe_attacks = state.attacks
 			turn_wait = TURN_PAUSE
 			point.start(others[foe_id])
@@ -843,10 +854,57 @@ func _start_battle():
 	_set_phase("battle")
 	foe_attacks = 0
 	turn_wait = 0.0
-	ui.b_title.text = "FISH BATTLE:  your %s  vs  %s's %s" % [_fish_name(my_fish), _name_of(foe_id), _fish_name(foe_fish)]
+	_update_title()
 	ui.b_text.text = "A wild fisher appears! You send out your %s." % _fish_name(my_fish)
 	_show_fish()
 	_start_music()
+
+func _update_title():
+	ui.b_title.text = "FISH BATTLE:  your %s  vs  %s's %s" % [_fish_name(my_fish), _name_of(foe_id), _fish_name(foe_fish)]
+
+func _redraw_fish():
+	_clear_fish()
+	_show_fish()
+
+func _clear_fish():
+	for entry in fish_nodes:
+		if is_instance_valid(entry.node):
+			entry.node.queue_free()
+	fish_nodes = []
+
+func _same_fish(a, b):
+	if a.empty() or b.empty():
+		return a.empty() and b.empty()
+	# sizes come back from the other player rounded
+	return a.id == b.id and int(a.quality) == int(b.quality) and abs(a.size - b.size) < 0.1
+
+# something else from the inventory to send out, or nothing
+func _other_fish(current):
+	var fish = []
+	for item in PlayerData.inventory:
+		if not _is_fish(item.get("id", "")):
+			continue
+		var next = {"id": item["id"], "size": float(item["size"]), "quality": int(item["quality"])}
+		if not _same_fish(next, current):
+			fish.append(next)
+	if fish.empty():
+		return {}
+	return fish[randi() % fish.size()]
+
+# swapping doesn't use up the turn
+func _on_new_fish():
+	if phase != "battle" or not _my_turn() or turn_wait > 0.0:
+		return
+	var next = _other_fish(my_fish)
+	if next.empty():
+		return
+	var old = my_fish
+	my_fish = next
+	turn_wait = SWAP_PAUSE
+	_publish(KEY_BATTLE, _state_text("in", foe_id, battle_id, my_attacks, my_fish))
+	_update_title()
+	ui.b_text.text = "You call back your %s and send out your %s!" % [_fish_name(old), _fish_name(my_fish)]
+	_redraw_fish()
 
 func _end_battle(message, tell):
 	var was_fighting = phase == "battle" or phase == "joined"
@@ -856,10 +914,7 @@ func _end_battle(message, tell):
 	foe_attacks = 0
 	if tell:
 		_publish(KEY_BATTLE, _state_text("idle", 0, battle_id))
-	for entry in fish_nodes:
-		if is_instance_valid(entry.node):
-			entry.node.queue_free()
-	fish_nodes = []
+	_clear_fish()
 	_release_position()
 	point.stop()
 	if was_fighting and music.playing:
@@ -877,6 +932,7 @@ func _update_battle_ui():
 		return
 	var ready = _my_turn() and turn_wait <= 0.0
 	ui.attack.disabled = not ready
+	ui.new_fish.disabled = not ready or _other_fish(my_fish).empty()
 	ui.b_turn.text = "Your turn!" if _my_turn() else _name_of(foe_id) + "'s turn..."
 
 

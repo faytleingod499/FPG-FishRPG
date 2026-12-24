@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.8.0
+- New Fish button: swap your fighter on your turn without losing the turn.
+
 ## 1.7.3
 - Metal detector finds count as trash when you attack.
 

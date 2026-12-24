@@ -242,6 +242,16 @@ func run():
 	yield(wait(2.8), "timeout")
 	ok(a.ui.b_text.text.begins_with("Bob") and not a.ui.attack.disabled, "and back to Fayt")
 
+	ok(not a.ui.new_fish.disabled and b.ui.new_fish.disabled, "New Fish on your own turn only")
+	var before = a.my_fish
+	var turns = a.my_attacks
+	a._on_new_fish()
+	ok(not a._same_fish(before, a.my_fish) and a.my_attacks == turns and "send out your" in a.ui.b_text.text, "swaps the fish without using the turn")
+	ok(a.fish_nodes.size() == 2 and a._fish_name(a.my_fish) in a.ui.b_title.text, "the new fish is shown")
+	yield(wait(3.5), "timeout")
+	ok(b._same_fish(b.foe_fish, a.my_fish) and "sends out" in b.ui.b_text.text, "the opponent sees the swap")
+	ok(not a.ui.attack.disabled and b.ui.attack.disabled, "still Fayt's turn")
+
 	var held = pb.global_transform.origin
 	pb.global_transform.origin += Vector3(0.3, 0, 0.3)
 	yield(self, "idle_frame")
