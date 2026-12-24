@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.7.0
+- New Attack results: trash, sharks, manta rays and stingrays each get their own line, plus a random damage overflow.
+
 ## 1.6.0
 - New colors: see-through navy panels with cyan edges, buttons and highlights.
 

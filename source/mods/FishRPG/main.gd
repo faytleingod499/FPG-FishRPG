@@ -3,7 +3,7 @@ extends Node
 # and a joke turn based "fish battle". Players with the mod talk through their
 # own Steam lobby member data, so players without it see nothing unusual.
 
-const VERSION = "1.6.0"
+const VERSION = "1.7.0"
 const KEY_STATS = "fishrpg_s"
 const KEY_BATTLE = "fishrpg"
 const DIR = "res://mods/FishRPG/"
@@ -17,6 +17,9 @@ const Point = preload("res://mods/FishRPG/point.gd")
 const CARD_GAP = 20.0
 # further than walking can get you in one frame: something else moved you
 const MOVED_DISTANCE = 1.0
+
+const SHARKS = ["fish_ocean_greatwhiteshark", "fish_ocean_hammerhead_shark", "fish_lake_bullshark", "fish_ocean_dogfish"]
+const RAYS = ["fish_ocean_manta_ray", "fish_ocean_golden_manta_ray", "fish_ocean_stingray"]
 
 const CHAT_SCALE = 0.75
 const HOTBAR_SCALE = 0.7
@@ -681,6 +684,32 @@ func _fish_name(fish):
 		return "imaginary fish"
 	return str(Globals.item_data[fish.id]["file"].item_name)
 
+# the game files these under water trash; the diamond is treasure
+func _is_trash(fish):
+	if fish.empty() or fish.id == "wtrash_diamond":
+		return false
+	return str(Globals.item_data[fish.id]["file"].loot_table) == "water_trash"
+
+# What Attack does. Both players work this out for themselves, so it may only depend
+# on things both know. "who" is the attacker's name, or "" for your own attack.
+func _attack_line(attacker, defender, turn, attacker_id, who):
+	var line
+	if _is_trash(attacker):
+		line = "Oh no! The trash is suffocating the fish! Or it would be if the fish wasn't already on land."
+	elif not defender.empty() and SHARKS.has(defender.id):
+		line = "The attack failed, you might need to get a bigger boat."
+	elif not defender.empty() and RAYS.has(defender.id):
+		line = "Did you learn nothing from Steve Irwin?"
+	elif ("%d/%d/%d" % [battle_id, turn, attacker_id]).hash() % 2 == 0:
+		line = "You did 4097 damage! Sadly that was one over the bit boundary and it overflowed back to 0."
+		if who != "":
+			return line.replace("You did", who + " did")
+	elif who == "":
+		return "Your %s doesn't react to your command because fish can't speak English." % _fish_name(attacker)
+	else:
+		return "%s's %s doesn't react to %s's command because fish can't speak English." % [who, _fish_name(attacker), who]
+	return line if who == "" else "%s attacks! %s" % [who, line]
+
 func _set_phase(next):
 	phase = next
 	phase_time = 0.0
@@ -731,7 +760,7 @@ func _on_attack():
 	turn_wait = TURN_PAUSE
 	point.start(player)
 	_publish(KEY_BATTLE, _state_text("in", foe_id, battle_id, my_attacks, my_fish))
-	ui.b_text.text = "Your %s doesn't react to your command because fish can't speak English." % _fish_name(my_fish)
+	ui.b_text.text = _attack_line(my_fish, foe_fish, my_attacks, _my_id(), "")
 
 func _on_run():
 	_end_battle("You ran away.", true)
@@ -785,7 +814,7 @@ func _read_others():
 			turn_wait = TURN_PAUSE
 			point.start(others[foe_id])
 			var who = _name_of(foe_id)
-			ui.b_text.text = "%s's %s doesn't react to %s's command because fish can't speak English." % [who, _fish_name(foe_fish), who]
+			ui.b_text.text = _attack_line(foe_fish, my_fish, foe_attacks, foe_id, who)
 
 func _read_invites(others):
 	for id in others:

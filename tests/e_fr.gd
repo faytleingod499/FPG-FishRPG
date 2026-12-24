@@ -202,7 +202,22 @@ func run():
 	b._on_attack()
 	ok(b.my_attacks == 0, "cannot attack out of turn")
 	a._on_attack()
-	ok("can't speak English" in a.ui.b_text.text, "attack line shown to the attacker")
+	ok(a.ui.b_text.text == a._attack_line(a.my_fish, a.foe_fish, 1, a._my_id(), ""), "attack line shown to the attacker")
+	var salmon = {"id": "fish_lake_salmon", "size": 50.0, "quality": 0}
+	var boot = {"id": "wtrash_boot", "size": 20.0, "quality": 0}
+	var shark = {"id": "fish_ocean_greatwhiteshark", "size": 300.0, "quality": 0}
+	var manta = {"id": "fish_ocean_manta_ray", "size": 300.0, "quality": 0}
+	ok("trash is suffocating" in a._attack_line(boot, salmon, 1, 1, ""), "trash has its own line")
+	ok("bigger boat" in a._attack_line(salmon, shark, 1, 1, ""), "attacking a shark")
+	ok("Steve Irwin" in a._attack_line(salmon, manta, 1, 1, ""), "attacking a manta")
+	var seen = {}
+	for turn in 20:
+		seen[a._attack_line(salmon, salmon, turn, 1, "")] = true
+	ok(seen.size() == 2, "otherwise one of two lines, at random")
+	var every = true
+	for id in a.SHARKS + a.RAYS + ["wtrash_boot"]:
+		every = every and root.get_node("Globals").item_data.has(id)
+	ok(every, "all the fish named in the lines exist")
 	var sk = pa.skeleton
 	var arm = sk.find_bone("arm.r")
 	var elbow = sk.find_bone("elbow.r")
@@ -214,13 +229,13 @@ func run():
 	ok(reach.dot(ahead) > 0.9, "attacker points at the opponent (%.2f)" % reach.dot(ahead))
 	ok(sk.global_transform.basis.xform(sk.get_bone_global_pose(foot).origin - idle_foot).dot(ahead) > 0.05, "and steps forward with one leg")
 	yield(wait(0.6), "timeout")
-	ok(b.ui.b_text.text.begins_with("Fayt's ") and "can't speak English" in b.ui.b_text.text, "and to the opponent")
+	ok(b.ui.b_text.text == b._attack_line(b.foe_fish, b.my_fish, 1, b.foe_id, "Fayt"), "and to the opponent")
 	ok(b.ui.attack.disabled, "short pause before the reply")
 	yield(wait(2.2), "timeout")
 	ok(not b.ui.attack.disabled and a.ui.attack.disabled, "turn passes to Bob")
 	b._on_attack()
 	yield(wait(2.8), "timeout")
-	ok(a.ui.b_text.text.begins_with("Bob's ") and not a.ui.attack.disabled, "and back to Fayt")
+	ok(a.ui.b_text.text.begins_with("Bob") and not a.ui.attack.disabled, "and back to Fayt")
 
 	var held = pb.global_transform.origin
 	pb.global_transform.origin += Vector3(0.3, 0, 0.3)
