@@ -3,7 +3,7 @@ extends Node
 # and a joke turn based "fish battle". Players with the mod talk through their
 # own Steam lobby member data, so players without it see nothing unusual.
 
-const VERSION = "1.1.0"
+const VERSION = "1.2.0"
 const KEY_STATS = "fishrpg_s"
 const KEY_BATTLE = "fishrpg"
 const DIR = "res://mods/FishRPG/"
@@ -46,6 +46,9 @@ var phase_time = 0.0
 var turn_wait = 0.0
 var spot = Transform()
 var target_id = 0
+# which cards have their fishing stats open above them
+var inspect_me = false
+var inspect_target = false
 var invite_id = 0
 var invite_bid = 0
 var declined = {}
@@ -207,10 +210,19 @@ func _place_cards():
 	if ui.bar_back.visible:
 		bottom = ui.bar_back.rect_position.y - 12
 	var middle = in_game.rect_size.x * 0.5
-	for card in [ui.me, ui.target]:
+	for card in [ui.me, ui.target, ui.me_info, ui.t_info, ui.ask]:
 		card.rect_size = Vector2.ZERO
 	ui.me.rect_position = Vector2(middle - CARD_GAP * 0.5 - ui.me.rect_size.x, bottom - ui.me.rect_size.y)
 	ui.target.rect_position = Vector2(middle + CARD_GAP * 0.5, bottom - ui.target.rect_size.y)
+	# the battle buttons are their own box, beside their card
+	ui.ask.visible = ui.target.visible
+	ui.ask.rect_position = Vector2(ui.target.rect_position.x + ui.target.rect_size.x + 10,
+		ui.target.rect_position.y + (ui.target.rect_size.y - ui.ask.rect_size.y) * 0.5)
+	ui.me_info.visible = inspect_me
+	ui.t_info.visible = inspect_target and ui.target.visible
+	for pair in [[ui.me_info, ui.me], [ui.t_info, ui.target]]:
+		pair[0].rect_size = Vector2(pair[1].rect_size.x, 0)
+		pair[0].rect_position = Vector2(pair[1].rect_position.x, pair[1].rect_position.y - pair[0].rect_size.y - 8)
 
 
 func _box(color, border, radius = 10, width = 3):
@@ -247,18 +259,22 @@ func _label(panel, color = CREAM, centered = false):
 func _bar(panel, color, mirrored = false):
 	var bar = ProgressBar.new()
 	bar.percent_visible = false
+	bar.mouse_filter = Control.MOUSE_FILTER_PASS
 	bar.rect_min_size = Vector2(260, 14)
 	bar.add_stylebox_override("bg", _box(Color("060b14"), INK, 4, 1))
 	bar.add_stylebox_override("fg", _box(color, INK, 4, 1))
 	if mirrored:
 		# fills from the right; containers reset scale, so it sits in a plain holder
 		var holder = Control.new()
-		holder.rect_min_size = bar.rect_min_size
-		holder.add_child(bar)
-		bar.rect_size = bar.rect_min_size
-		bar.rect_pivot_offset = bar.rect_min_size * 0.5
-		bar.rect_scale = Vector2(-1, 1)
+		holder.mouse_filter = Control.MOUSE_FILTER_PASS
 		panel.add_child(holder)
+		holder.add_child(bar)
+		# the same height a container would give it (the game's theme makes it taller than 14)
+		var size = bar.get_combined_minimum_size()
+		holder.rect_min_size = size
+		bar.rect_size = size
+		bar.rect_pivot_offset = size * 0.5
+		bar.rect_scale = Vector2(-1, 1)
 	else:
 		panel.add_child(bar)
 	return bar
@@ -359,13 +375,6 @@ func _build_ui():
 
 	var target = _panel("Target")
 	ui.target = target
-	# the extras go above, so both cards' portraits and bars line up
-	ui.t_stats = _label(target, CREAM, true)
-	ui.t_stats.autowrap = true
-	ui.t_stats.rect_min_size = Vector2(376, 0)
-	var buttons = _row(target)
-	ui.challenge = _button(buttons, "Fish Battle!", "_on_challenge")
-	_button(buttons, "Close", "_on_close_target")
 	var theirs = _card(target, true)
 	ui.t_portrait = theirs.portrait
 	ui.t_name = theirs.name
@@ -374,6 +383,24 @@ func _build_ui():
 	ui.t_xp = theirs.xp
 	ui.t_xp_text = theirs.xp_text
 	target.hide()
+
+	me.connect("gui_input", self, "_on_card_input", ["me"])
+	target.connect("gui_input", self, "_on_card_input", ["target"])
+
+	var ask = _panel("Ask")
+	ui.ask = ask
+	ui.challenge = _button(ask.get_node("rows"), "Fish Battle!", "_on_challenge")
+	_button(ask.get_node("rows"), "Close", "_on_close_target")
+	ask.hide()
+
+	for side in ["me", "t"]:
+		var info = _panel("Info_" + side)
+		info.connect("gui_input", self, "_on_card_input", ["me" if side == "me" else "target"])
+		ui[side + "_info"] = info
+		ui[side + "_stats"] = _label(info, CREAM, true)
+		ui[side + "_stats"].autowrap = true
+		ui[side + "_stats"].rect_min_size = Vector2(360, 0)
+		info.hide()
 
 	var invite = _panel("Invite")
 	_place(invite, 0.5, 0.36, true)
@@ -468,6 +495,24 @@ func _update_unit_frame():
 	ui.me_money.text = _money(PlayerData.money)
 	_show_xp(ui.me_xp, ui.me_xp_text, PlayerData.badge_level, PlayerData.badge_xp)
 	ui.me_portrait.show_look(PlayerData.cosmetics_equipped)
+	ui.me_stats.text = _stats_text(_decode_stats(_my_stats()))
+
+func _stats_text(stats):
+	var text = "Fish caught: %d    Species: %d" % [stats.caught, stats.species]
+	if stats.best_id != "":
+		text += "\nBiggest catch: %s (%.1f cm)" % [Globals.item_data[stats.best_id]["file"].item_name, stats.best]
+	return text
+
+# right click a card to inspect it, right click again (the card or the stats) to close
+func _on_card_input(event, side):
+	if not (event is InputEventMouseButton and event.pressed and event.button_index == BUTTON_RIGHT):
+		return
+	if side == "me":
+		inspect_me = not inspect_me
+		if inspect_me:
+			_update_unit_frame()
+	else:
+		inspect_target = not inspect_target
 
 
 # ---------------------------------------------------------------- other players and clicking
@@ -524,13 +569,18 @@ func _unhandled_input(event):
 		_select(id)
 
 func _select(id):
+	if id != target_id:
+		inspect_target = false
 	target_id = id
 	ui.target.show()
 	_update_target_frame()
 
 func _on_close_target():
 	target_id = 0
+	inspect_target = false
 	ui.target.hide()
+	ui.ask.hide()
+	ui.t_info.hide()
 
 func _update_target_frame():
 	if target_id == 0 or not ui.has("target"):
@@ -555,10 +605,7 @@ func _update_target_frame():
 	ui.t_level.text = "Level %d" % stats.level
 	ui.t_money.text = _money(stats.money)
 	_show_xp(ui.t_xp, ui.t_xp_text, stats.level, stats.xp)
-	var text = "Fish caught: %d    Species: %d" % [stats.caught, stats.species]
-	if stats.best_id != "":
-		text += "\nBiggest catch: %s (%.1f cm)" % [Globals.item_data[stats.best_id]["file"].item_name, stats.best]
-	ui.t_stats.text = text
+	ui.t_stats.text = _stats_text(stats)
 	ui.challenge.disabled = phase != "idle"
 	ui.challenge.text = "Waiting..." if phase == "ask" and foe_id == target_id else "Fish Battle!"
 

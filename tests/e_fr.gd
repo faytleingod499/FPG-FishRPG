@@ -125,6 +125,24 @@ func run():
 	ok(a._money(0) == "$0" and a._money(1234567) == "$1,234,567" and a._money(12650) == "$12,650", "money is written with commas")
 	a._select(2)
 	a._process(0.0)
+	yield(self, "idle_frame")
+	a._process(0.0)
+	ok(a.ui.me.rect_size == a.ui.target.rect_size and a.ui.me.rect_position.y == a.ui.target.rect_position.y, "the two cards are the same size and level")
+	ok(a.ui.ask.visible and a.ui.ask.rect_position.x >= a.ui.target.rect_position.x + a.ui.target.rect_size.x, "battle buttons are a separate box beside their card")
+	ok(not a.ui.me_info.visible and not a.ui.t_info.visible, "stats start closed")
+	var click = InputEventMouseButton.new()
+	click.button_index = BUTTON_RIGHT
+	click.pressed = true
+	for side in [["me", "me", a.ui.me_info, a.ui.me], ["target", "t", a.ui.t_info, a.ui.target]]:
+		a._on_card_input(click, side[0])
+		a._process(0.0)
+		ok(side[2].visible and "Fish caught" in a.ui[side[1] + "_stats"].text and side[2].rect_position.y + side[2].rect_size.y <= side[3].rect_position.y, side[0] + " card: right click opens stats above it")
+		a._on_card_input(click, side[0])
+		a._process(0.0)
+		ok(not side[2].visible, side[0] + " card: right click again closes them")
+	click.button_index = BUTTON_LEFT
+	a._on_card_input(click, "me")
+	ok(not a.inspect_me, "left click does not inspect")
 	ok(a.ui.me.rect_position.x + a.ui.me.rect_size.x < a.ui.target.rect_position.x, "their card sits to the right of mine")
 	ok(not a.ui.challenge.disabled and "Fish caught" in a.ui.t_stats.text, "mod player: stats and challenge")
 

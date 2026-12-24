@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.2.0
+- Both stat cards are now the same; the battle buttons have their own box.
+- Right-click a card to show or hide its fishing stats above it.
+
 ## 1.1.0
 - New compact stat cards with a portrait of your character, level and money.
 - Clicked players get a mirrored card next to yours.

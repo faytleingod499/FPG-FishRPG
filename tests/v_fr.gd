@@ -163,6 +163,21 @@ func run():
 	a._select(2)
 	yield(create_timer(0.8), "timeout")
 	yield(shot("layout_target.png"), "completed")
+	# a real right click on each card, through the GUI
+	for card in [a.ui.me, a.ui.target]:
+		var at = root.get_final_transform().xform(card.get_global_rect().position + card.rect_size * Vector2(0.55, 0.7))
+		for down in [true, false]:
+			var event = InputEventMouseButton.new()
+			event.button_index = BUTTON_RIGHT
+			event.pressed = down
+			event.position = at
+			event.global_position = at
+			Input.parse_input_event(event)
+			yield(create_timer(0.2), "timeout")
+	yield(create_timer(0.6), "timeout")
+	print("INSPECT ", a.inspect_me, " ", a.inspect_target)
+	print("CARDS ", a.ui.me.get_global_rect(), " ", a.ui.target.get_global_rect())
+	yield(shot("layout_inspect.png"), "completed")
 	a._on_challenge()
 	yield(create_timer(0.6), "timeout")
 	b._on_accept()
