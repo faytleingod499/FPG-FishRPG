@@ -52,7 +52,10 @@ func _meshes(zone):
 
 func _visit(node, stack, found):
 	# the wind streaks come and go all the time
-	if node.name == "particles" or (node is Spatial and not node.visible):
+	if node.name == "particles":
+		return
+	# The game hides water and props while they're off screen; they're still part of the map.
+	if node is Spatial and not node.visible and not node.has_method("_screen_exited"):
 		return
 	for child in node.get_children():
 		stack.append(child)

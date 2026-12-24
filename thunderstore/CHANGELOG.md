@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.5.4
+- Lakes and rivers no longer show white on the minimap.
+
 ## 1.5.3
 - Portraits look straight ahead and no longer blush.
 
