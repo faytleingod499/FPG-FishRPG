@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.8.2
+- Fixed errors in the 1.8.1 water check.
+
 ## 1.8.1
 - Minimap recognizes more kinds of water, and writes fishrpg_minimap.txt in the game folder to help find wrong ones.
 

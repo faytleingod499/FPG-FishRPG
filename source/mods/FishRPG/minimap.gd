@@ -140,9 +140,12 @@ func _materials(node):
 	if mesh != null:
 		for i in mesh.get_surface_count():
 			found.append(mesh.surface_get_material(i))
-	while found.has(null):
-		found.erase(null)
-	return found
+	# an empty slot doesn't compare equal to null inside an array, so test each one
+	var real = []
+	for material in found:
+		if material != null:
+			real.append(material)
+	return real
 
 
 # A list of the big flat surfaces and the water, to find out what a player's map is
