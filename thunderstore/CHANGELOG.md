@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.5.0
+- Square minimap in the top left corner.
+- No moving at all during a battle.
+- Attacking makes your character step forward and point at the opponent.
+
 ## 1.4.0
 - Three more battle music tracks, five in all.
 

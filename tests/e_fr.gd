@@ -190,10 +190,21 @@ func run():
 	ok(a.music.playing and b.music.playing, "music plays")
 	ok(not a.ui.attack.disabled and b.ui.attack.disabled, "challenger goes first")
 
+	ok(pa.locked and pb.locked and pa.interact_prevention, "no moving or interacting during a battle")
 	b._on_attack()
 	ok(b.my_attacks == 0, "cannot attack out of turn")
 	a._on_attack()
 	ok("can't speak English" in a.ui.b_text.text, "attack line shown to the attacker")
+	var sk = pa.skeleton
+	var arm = sk.find_bone("arm.r")
+	var elbow = sk.find_bone("elbow.r")
+	var foot = sk.find_bone("foot.r")
+	var idle_foot = sk.get_bone_global_pose_no_override(foot).origin
+	yield(wait(0.5), "timeout")
+	var ahead = -pa.global_transform.basis.z
+	var reach = sk.global_transform.basis.xform(sk.get_bone_global_pose(elbow).origin - sk.get_bone_global_pose(arm).origin).normalized()
+	ok(reach.dot(ahead) > 0.9, "attacker points at the opponent (%.2f)" % reach.dot(ahead))
+	ok(sk.global_transform.basis.xform(sk.get_bone_global_pose(foot).origin - idle_foot).dot(ahead) > 0.05, "and steps forward with one leg")
 	yield(wait(0.6), "timeout")
 	ok(b.ui.b_text.text.begins_with("Fayt's ") and "can't speak English" in b.ui.b_text.text, "and to the opponent")
 	ok(b.ui.attack.disabled, "short pause before the reply")
@@ -212,6 +223,9 @@ func run():
 	b._on_run()
 	yield(wait(1.6), "timeout")
 	ok(a.phase == "idle" and b.phase == "idle" and not a.ui.battle.visible, "run away ends it for both")
+	ok(not pa.locked and not pb.locked and not pa.interact_prevention, "movement comes back after the battle")
+	var still = pa.skeleton.find_bone("arm.r")
+	ok(pa.skeleton.get_bone_global_pose(still).origin.distance_to(pa.skeleton.get_bone_global_pose_no_override(still).origin) < 0.01, "and the pose is gone")
 	ok(a.fish_nodes.empty() and not a.music.playing and not b.music.playing, "fish and music are gone")
 
 	ok(a._decode("garbage").empty() and a._decode("1|in|1|5|0|nope|9|0").fish.empty(), "bad data ignored")

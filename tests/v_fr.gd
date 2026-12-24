@@ -148,6 +148,12 @@ func run():
 	root.add_child(a)
 	root.add_child(b)
 	a.setup(lobby, 1, pa, ha)
+	var map = load("res://Scenes/Map/main_map.tscn").instance()
+	map.visible = false
+	root.add_child(map)
+	map.transform.origin = Vector3(0, -500, 0)
+	a.test_zone = map.get_node("zones/main_zone")
+	a.map_at = Vector3(48.8, -495.3, -57.4)
 	b.setup(lobby, 2, pb, hb)
 	hb.get_node("main").visible = false
 	for p in [pa, pb]:
@@ -190,5 +196,20 @@ func run():
 	camera.current = true
 	a._on_attack()
 	yield(create_timer(0.5), "timeout")
+	# a side view of the pointing pose
+	var side = Camera.new()
+	stage.add_child(side)
+	side.projection = Camera.PROJECTION_ORTHOGONAL
+	side.size = 4.0
+	var across = (pb.global_transform.origin - pa.global_transform.origin).cross(Vector3.UP).normalized()
+	side.global_transform.origin = pa.global_transform.origin + across * 6.0
+	side.look_at(pa.global_transform.origin, Vector3.UP)
+	side.current = true
+	a._on_attack()
+	yield(create_timer(0.1), "timeout")
+	a.point.start(pa)
+	yield(create_timer(0.6), "timeout")
+	yield(shot("point_side.png"), "completed")
+	camera.current = true
 	yield(shot("layout_battle.png"), "completed")
 	quit()

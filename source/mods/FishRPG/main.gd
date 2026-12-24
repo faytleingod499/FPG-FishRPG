@@ -3,7 +3,7 @@ extends Node
 # and a joke turn based "fish battle". Players with the mod talk through their
 # own Steam lobby member data, so players without it see nothing unusual.
 
-const VERSION = "1.4.0"
+const VERSION = "1.5.0"
 const KEY_STATS = "fishrpg_s"
 const KEY_BATTLE = "fishrpg"
 const DIR = "res://mods/FishRPG/"
@@ -12,6 +12,8 @@ const DIR = "res://mods/FishRPG/"
 const TRACKS = [["battle_music.oggdata", 0.0], ["battle_music_2.oggdata", 0.0],
 	["battle_music_3.oggdata", 0.0], ["battle_music_4.oggdata", 3.380], ["battle_music_5.oggdata", 0.0]]
 const Portrait = preload("res://mods/FishRPG/portrait.gd")
+const Minimap = preload("res://mods/FishRPG/minimap.gd")
+const Point = preload("res://mods/FishRPG/point.gd")
 const CARD_GAP = 20.0
 # further than walking can get you in one frame: something else moved you
 const MOVED_DISTANCE = 1.0
@@ -26,7 +28,6 @@ const READ_EVERY = 0.25
 const CHECK_EVERY = 3.0
 const STATS_EVERY = 5.0
 const TURN_PAUSE = 2.0
-const MOVE_ACTIONS = ["move_forward", "move_back", "move_left", "move_right", "move_jump"]
 const INK = Color("101c31")
 const CREAM = Color("ffeed5")
 const TAN = Color("d5aa73")
@@ -56,6 +57,9 @@ var invite_bid = 0
 var declined = {}
 
 var ui = {}
+var point = Point.new()
+# the player's own lock flags from before the battle
+var held = null
 var fish_nodes = []
 var music = null
 var streams = []
@@ -125,11 +129,14 @@ func _verify():
 func _process(delta):
 	_process_music(delta)
 	if not _find_player():
+		held = null
 		if phase != "idle":
 			_end_battle("", false)
 		return
 
 	_layout()
+	_update_minimap()
+	point.step(delta)
 
 	if sent_lobby != _lobby():
 		sent_lobby = _lobby()
@@ -164,6 +171,23 @@ func _process(delta):
 		_animate_fish()
 	_update_battle_ui()
 
+
+func _zone_node():
+	var world = player.get("world")
+	if not is_instance_valid(world) or not is_instance_valid(world.get("map")):
+		return null
+	return world.map._get_zone(player.current_zone)
+
+func _update_minimap():
+	var zone = _zone_node()
+	ui.minimap.visible = zone != null
+	if zone != null:
+		ui.minimap.track(zone, player.global_transform.origin, -player.global_transform.basis.z)
+	# the game's notifications use this corner: move them under the map
+	var notes = hud.get_node_or_null("notif_popup/Control/VBoxContainer")
+	if notes != null:
+		notes.margin_top = max(0.0, ui.minimap.rect_position.y + ui.minimap.rect_size.y + 12
+			- notes.anchor_top * notes.get_parent().rect_size.y) if ui.minimap.visible else 0.0
 
 func _find_player():
 	if is_instance_valid(player) and is_instance_valid(hud) and player.is_inside_tree():
@@ -365,6 +389,10 @@ func _build_ui():
 	in_game.add_child(back)
 	in_game.move_child(back, 0)
 	ui.bar_back = back
+
+	ui.minimap = Minimap.new()
+	ui.minimap.name = "FishRPGMinimap"
+	in_game.add_child(ui.minimap)
 
 	var me = _panel("Me")
 	ui.me = me
@@ -695,6 +723,7 @@ func _on_attack():
 		return
 	my_attacks += 1
 	turn_wait = TURN_PAUSE
+	point.start(player)
 	_publish(KEY_BATTLE, _state_text("in", foe_id, battle_id, my_attacks, my_fish))
 	ui.b_text.text = "Your %s doesn't react to your command because fish can't speak English." % _fish_name(my_fish)
 
@@ -748,6 +777,7 @@ func _read_others():
 		elif state.attacks > foe_attacks:
 			foe_attacks = state.attacks
 			turn_wait = TURN_PAUSE
+			point.start(others[foe_id])
 			var who = _name_of(foe_id)
 			ui.b_text.text = "%s's %s doesn't react to %s's command because fish can't speak English." % [who, _fish_name(foe_fish), who]
 
@@ -791,6 +821,8 @@ func _end_battle(message, tell):
 		if is_instance_valid(entry.node):
 			entry.node.queue_free()
 	fish_nodes = []
+	_release_position()
+	point.stop()
 	if was_fighting and music.playing:
 		music_fade = 1.0
 	if ui.has("battle") and is_instance_valid(ui.battle):
@@ -854,19 +886,29 @@ func _left_battle():
 	return player.sitting or away.length() > MOVED_DISTANCE
 
 func _hold_position():
-	var pressing = false
-	for action in MOVE_ACTIONS:
-		if InputMap.has_action(action) and Input.is_action_pressed(action):
-			pressing = true
-	# "busy" stops walking next frame but would also lock the camera, so only while a move key is down
-	if pressing:
-		player.busy = true
+	if held == null:
+		held = [player.locked, player.interact_prevention]
+	# "locked" drops walking, jumping and diving but leaves the camera free
+	player.locked = true
+	player.interact_prevention = true
+	player.mouse_look = false
+	player.request_jump = false
+	player.diving = false
+	player.direction = Vector3.ZERO
 	player.velocity = Vector3.ZERO
 	player.dive_vec = Vector3.ZERO
 	var at = player.global_transform.origin
 	at.x = spot.origin.x
 	at.z = spot.origin.z
 	player.global_transform.origin = at
+
+func _release_position():
+	if held == null:
+		return
+	if is_instance_valid(player):
+		player.locked = held[0]
+		player.interact_prevention = held[1]
+	held = null
 
 func _show_fish():
 	var others = _others()

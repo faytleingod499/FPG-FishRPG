@@ -2,6 +2,7 @@
 
 Turns WEBFISHING's screen into something like an MMORPG, with a very serious battle system.
 
+- A square minimap in the top left showing the area around you.
 - Smaller chat and hotbar, with your portrait, level, money, health bar and XP above the hotbar.
 - Click another player to see their card next to yours, mirrored. The Fish Battle button is in its own box beside it.
 - Right-click either card to inspect its fishing stats, and right-click again to close them.
