@@ -215,6 +215,8 @@ func run():
 	ok(a._attack_line(coins, salmon, 1, 1, "Bob").count("Bob") == 2, "the coin bag, seen by the opponent")
 	var casing = {"id": "mdl_casing", "size": 20.0, "quality": 0}
 	ok("trash is suffocating" in a._attack_line(casing, salmon, 1, 1, ""), "metal detector finds are trash")
+	var snail = {"id": "fish_lake_snail", "size": 10.0, "quality": 0}
+	ok("skipped its turn" in a._attack_line(snail, shark, 1, 1, "") and root.get_node("Globals").item_data.has(snail.id), "the snail")
 	var seen = {}
 	for turn in 20:
 		seen[a._attack_line(salmon, salmon, turn, 1, "")] = true

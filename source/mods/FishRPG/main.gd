@@ -3,7 +3,7 @@ extends Node
 # and a joke turn based "fish battle". Players with the mod talk through their
 # own Steam lobby member data, so players without it see nothing unusual.
 
-const VERSION = "1.8.2"
+const VERSION = "1.8.3"
 const KEY_STATS = "fishrpg_s"
 const KEY_BATTLE = "fishrpg"
 const DIR = "res://mods/FishRPG/"
@@ -702,6 +702,8 @@ func _attack_line(attacker, defender, turn, attacker_id, who):
 		line = "You attacked with the power of money. Congrats, you're Batman!"
 		if who != "":
 			return "%s attacked with the power of money. Congrats, %s is Batman!" % [who, who]
+	elif not attacker.empty() and attacker.id == "fish_lake_snail":
+		line = "The snail tries to attack, but it's so slow it skipped its turn!"
 	elif not defender.empty() and SHARKS.has(defender.id):
 		line = "The attack failed, you might need to get a bigger boat."
 	elif not defender.empty() and RAYS.has(defender.id):

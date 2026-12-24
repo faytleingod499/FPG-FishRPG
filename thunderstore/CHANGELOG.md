@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.8.3
+- Attacking with a snail has its own line.
+
 ## 1.8.2
 - Fixed errors in the 1.8.1 water check.
 
