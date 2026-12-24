@@ -213,6 +213,8 @@ func run():
 	var coins = {"id": "luck_moneybag", "size": 20.0, "quality": 0}
 	ok("Batman" in a._attack_line(coins, shark, 1, 1, "") and a._is_fish("luck_moneybag"), "the coin bag")
 	ok(a._attack_line(coins, salmon, 1, 1, "Bob").count("Bob") == 2, "the coin bag, seen by the opponent")
+	var casing = {"id": "mdl_casing", "size": 20.0, "quality": 0}
+	ok("trash is suffocating" in a._attack_line(casing, salmon, 1, 1, ""), "metal detector finds are trash")
 	var seen = {}
 	for turn in 20:
 		seen[a._attack_line(salmon, salmon, turn, 1, "")] = true

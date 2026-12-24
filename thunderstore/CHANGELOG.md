@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.7.3
+- Metal detector finds count as trash when you attack.
+
 ## 1.7.2
 - Attacking with a Coin Bag has its own line.
 

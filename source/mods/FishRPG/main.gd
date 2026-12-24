@@ -3,7 +3,7 @@ extends Node
 # and a joke turn based "fish battle". Players with the mod talk through their
 # own Steam lobby member data, so players without it see nothing unusual.
 
-const VERSION = "1.7.2"
+const VERSION = "1.7.3"
 const KEY_STATS = "fishrpg_s"
 const KEY_BATTLE = "fishrpg"
 const DIR = "res://mods/FishRPG/"
@@ -684,11 +684,11 @@ func _fish_name(fish):
 		return "imaginary fish"
 	return str(Globals.item_data[fish.id]["file"].item_name)
 
-# the game files these under water trash; the diamond is treasure
+# water trash and metal detector finds; the diamond is treasure
 func _is_trash(fish):
 	if fish.empty() or fish.id == "wtrash_diamond":
 		return false
-	return str(Globals.item_data[fish.id]["file"].loot_table) == "water_trash"
+	return str(Globals.item_data[fish.id]["file"].loot_table) in ["water_trash", "metal"]
 
 # What Attack does. Both players work this out for themselves, so it may only depend
 # on things both know. "who" is the attacker's name, or "" for your own attack.
