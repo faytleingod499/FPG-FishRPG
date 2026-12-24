@@ -210,6 +210,9 @@ func run():
 	ok("trash is suffocating" in a._attack_line(boot, salmon, 1, 1, ""), "trash has its own line")
 	ok("bigger boat" in a._attack_line(salmon, shark, 1, 1, ""), "attacking a shark")
 	ok("Steve Irwin" in a._attack_line(salmon, manta, 1, 1, ""), "attacking a manta")
+	var coins = {"id": "luck_moneybag", "size": 20.0, "quality": 0}
+	ok("Batman" in a._attack_line(coins, shark, 1, 1, "") and a._is_fish("luck_moneybag"), "the coin bag")
+	ok(a._attack_line(coins, salmon, 1, 1, "Bob").count("Bob") == 2, "the coin bag, seen by the opponent")
 	var seen = {}
 	for turn in 20:
 		seen[a._attack_line(salmon, salmon, turn, 1, "")] = true

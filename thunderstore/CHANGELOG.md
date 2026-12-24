@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.7.2
+- Attacking with a Coin Bag has its own line.
+
 ## 1.7.1
 - The overflow damage is now 4096, the number that really wraps to 0 in 12 bits.
 
