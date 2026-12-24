@@ -2,8 +2,8 @@ extends Control
 # A round portrait: a copy of a player's model, standing idle in its own little world.
 
 const SIZE = 104.0
-const RING = Color("d5aa73")
-const BACK = Color("9fd0e0")
+const RING = Color(0.55, 1.0, 1.0)
+const BACK = Color("c4eef2")
 const VIEW = 2.9           # world units across the picture at normal size
 const LIFT = 0.9           # aim this far above the hips, so hats fit
 

@@ -4,10 +4,10 @@ extends Control
 
 const SIZE = 230.0
 const VIEW = 90.0          # world units across the minimap
-const BORDER = Color("d5aa73")
+const BORDER = Color(0.55, 1.0, 1.0, 0.9)
 const SEA = Color("3d6f8f")
 const WATER = Color("4f8fb0")
-const INDOORS = Color("101c31")
+const INDOORS = Color("0f1f2e")
 const CHECK_MS = 1000      # pause between looks for changes to the map (snow on or off)
 const PER_FRAME = 150      # nodes looked at per frame, so the check never causes a hitch
 
@@ -212,8 +212,8 @@ func _draw():
 	var side = Vector2(-facing.y, facing.x)
 	var arrow = PoolVector2Array([centre + facing * 13.0, centre - facing * 8.0 + side * 8.0,
 		centre - facing * 3.0, centre - facing * 8.0 - side * 8.0])
-	draw_colored_polygon(arrow, Color("ffeed5"))
+	draw_colored_polygon(arrow, Color(0.8, 1.0, 1.0))
 	arrow.append(arrow[0])
-	draw_polyline(arrow, Color("101c31"), 2.0, true)
-	draw_rect(Rect2(Vector2(1.5, 1.5), rect_size - Vector2(3, 3)), Color("101c31"), false, 6.0)
+	draw_polyline(arrow, Color("0f1f2e"), 2.0, true)
+	draw_rect(Rect2(Vector2(1.5, 1.5), rect_size - Vector2(3, 3)), Color("0f1f2e"), false, 6.0)
 	draw_rect(Rect2(Vector2(1.5, 1.5), rect_size - Vector2(3, 3)), BORDER, false, 3.0)

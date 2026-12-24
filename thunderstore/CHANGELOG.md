@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.6.0
+- New colors: see-through navy panels with cyan edges, buttons and highlights.
+
 ## 1.5.4
 - Lakes and rivers no longer show white on the minimap.
 

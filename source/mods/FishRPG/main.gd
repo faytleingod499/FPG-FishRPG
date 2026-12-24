@@ -3,7 +3,7 @@ extends Node
 # and a joke turn based "fish battle". Players with the mod talk through their
 # own Steam lobby member data, so players without it see nothing unusual.
 
-const VERSION = "1.5.4"
+const VERSION = "1.6.0"
 const KEY_STATS = "fishrpg_s"
 const KEY_BATTLE = "fishrpg"
 const DIR = "res://mods/FishRPG/"
@@ -28,9 +28,13 @@ const READ_EVERY = 0.25
 const CHECK_EVERY = 3.0
 const STATS_EVERY = 5.0
 const TURN_PAUSE = 2.0
-const INK = Color("101c31")
-const CREAM = Color("ffeed5")
-const TAN = Color("d5aa73")
+# the same look as Ether's other mods: see-through navy boxes with a thin cyan edge
+const INK = Color(0, 0, 0, 0.35)
+const WHITE = Color(1, 1, 1)
+const ICE = Color(0.75, 0.95, 1.0)          # headings
+const PANEL = Color(0.06, 0.12, 0.18, 0.75)
+const EDGE = Color(0.55, 1.0, 1.0, 0.45)
+const GOLD = Color(1.0, 0.85, 0.4)
 
 var player = null
 var hud = null
@@ -252,12 +256,14 @@ func _place_cards():
 		pair[0].rect_position = Vector2(pair[1].rect_position.x, pair[1].rect_position.y - pair[0].rect_size.y - 8)
 
 
-func _box(color, border, radius = 10, width = 3):
+func _box(color, border, radius = 10, width = 1, shadow = 0):
 	var style = StyleBoxFlat.new()
 	style.bg_color = color
 	style.border_color = border
 	style.set_border_width_all(width)
 	style.set_corner_radius_all(radius)
+	style.shadow_color = Color(0, 0, 0, 0.3)
+	style.shadow_size = shadow
 	style.content_margin_left = 14
 	style.content_margin_right = 14
 	style.content_margin_top = 8
@@ -267,7 +273,7 @@ func _box(color, border, radius = 10, width = 3):
 func _panel(name):
 	var panel = PanelContainer.new()
 	panel.name = "FishRPG" + name
-	panel.add_stylebox_override("panel", _box(Color(0.063, 0.11, 0.192, 0.9), TAN))
+	panel.add_stylebox_override("panel", _box(PANEL, EDGE, 10, 1, 6))
 	var rows = VBoxContainer.new()
 	rows.name = "rows"
 	rows.add_constant_override("separation", 4)
@@ -275,7 +281,7 @@ func _panel(name):
 	in_game.add_child(panel)
 	return panel
 
-func _label(panel, color = CREAM, centered = false):
+func _label(panel, color = WHITE, centered = false):
 	var label = Label.new()
 	label.add_color_override("font_color", color)
 	if centered:
@@ -288,8 +294,8 @@ func _bar(panel, color, mirrored = false):
 	bar.percent_visible = false
 	bar.mouse_filter = Control.MOUSE_FILTER_PASS
 	bar.rect_min_size = Vector2(260, 14)
-	bar.add_stylebox_override("bg", _box(Color("060b14"), INK, 4, 1))
-	bar.add_stylebox_override("fg", _box(color, INK, 4, 1))
+	bar.add_stylebox_override("bg", _box(INK, Color(0.55, 1.0, 1.0, 0.25), 4))
+	bar.add_stylebox_override("fg", _box(color, Color(0.8, 1.0, 1.0, 0.5), 4))
 	if mirrored:
 		# fills from the right; containers reset scale, so it sits in a plain holder
 		var holder = Control.new()
@@ -311,14 +317,14 @@ func _button(parent, text, method):
 	button.text = text
 	button.focus_mode = Control.FOCUS_NONE
 	button.rect_min_size = Vector2(150, 40)
-	button.add_color_override("font_color", CREAM)
-	button.add_color_override("font_color_hover", Color.white)
-	button.add_color_override("font_color_pressed", CREAM)
-	button.add_color_override("font_color_disabled", Color(1, 1, 1, 0.35))
-	button.add_stylebox_override("normal", _box(Color("5a755a"), TAN, 8, 2))
-	button.add_stylebox_override("hover", _box(Color("718f6a"), CREAM, 8, 2))
-	button.add_stylebox_override("pressed", _box(Color("465c46"), CREAM, 8, 2))
-	button.add_stylebox_override("disabled", _box(Color("2a3448"), Color("4a5263"), 8, 2))
+	button.add_color_override("font_color", WHITE)
+	button.add_color_override("font_color_hover", WHITE)
+	button.add_color_override("font_color_pressed", WHITE)
+	button.add_color_override("font_color_disabled", Color(1, 1, 1, 0.4))
+	button.add_stylebox_override("normal", _box(Color(0.2, 0.9, 0.95, 0.16), Color(0.55, 1.0, 1.0, 0.5), 8))
+	button.add_stylebox_override("hover", _box(Color(0.3, 1.0, 1.0, 0.30), Color(0.8, 1.0, 1.0, 0.8), 8))
+	button.add_stylebox_override("pressed", _box(Color(0.3, 1.0, 1.0, 0.45), Color(0.8, 1.0, 1.0, 0.9), 8))
+	button.add_stylebox_override("disabled", _box(Color(0.5, 0.5, 0.5, 0.12), Color(0.7, 0.7, 0.7, 0.25), 8))
 	button.connect("pressed", self, method)
 	parent.add_child(button)
 	return button
@@ -343,20 +349,20 @@ func _card(panel, mirrored):
 	body.add_child(info)
 	if mirrored:
 		body.move_child(card.portrait, 1)
-	card.name = _text(info, CREAM, mirrored)
+	card.name = _text(info, WHITE, mirrored)
 	card.name.clip_text = true
 	card.name.rect_min_size = Vector2(260, 0)
 	var line = HBoxContainer.new()
 	info.add_child(line)
-	card.level = _text(line, TAN, mirrored)
-	card.money = _text(line, Color("f2d15c"), not mirrored)
+	card.level = _text(line, ICE, mirrored)
+	card.money = _text(line, GOLD, not mirrored)
 	card.level.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	card.money.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	if mirrored:
 		line.move_child(card.money, 0)
-	_bar(info, Color("9c3d3d"), mirrored).value = 100
-	card.xp = _bar(info, Color("5a87b5"), mirrored)
-	card.xp_text = _text(info, TAN, mirrored)
+	_bar(info, Color(0.85, 0.32, 0.4, 0.9), mirrored).value = 100
+	card.xp = _bar(info, Color(0.3, 0.9, 0.95, 0.85), mirrored)
+	card.xp_text = _text(info, ICE, mirrored)
 	return card
 
 func _row(panel):
@@ -385,7 +391,7 @@ func _build_ui():
 	var back = Panel.new()
 	back.name = "FishRPGBarBack"
 	back.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	back.add_stylebox_override("panel", _box(Color(0.063, 0.11, 0.192, 0.75), TAN, 12, 3))
+	back.add_stylebox_override("panel", _box(Color(0.06, 0.12, 0.18, 0.55), EDGE, 12, 1, 6))
 	in_game.add_child(back)
 	in_game.move_child(back, 0)
 	ui.bar_back = back
@@ -428,7 +434,7 @@ func _build_ui():
 		var info = _panel("Info_" + side)
 		info.connect("gui_input", self, "_on_card_input", ["me" if side == "me" else "target"])
 		ui[side + "_info"] = info
-		ui[side + "_stats"] = _label(info, CREAM, true)
+		ui[side + "_stats"] = _label(info, WHITE, true)
 		ui[side + "_stats"].autowrap = true
 		ui[side + "_stats"].rect_min_size = Vector2(360, 0)
 		info.hide()
@@ -436,7 +442,7 @@ func _build_ui():
 	var invite = _panel("Invite")
 	_place(invite, 0.5, 0.36, true)
 	ui.invite = invite
-	ui.invite_text = _label(invite, CREAM, true)
+	ui.invite_text = _label(invite, WHITE, true)
 	var answers = _row(invite)
 	_button(answers, "Accept", "_on_accept")
 	_button(answers, "Decline", "_on_decline")
@@ -447,11 +453,11 @@ func _build_ui():
 	_place(battle, 0.5, 0.0, true)
 	battle.margin_top = 20
 	ui.battle = battle
-	ui.b_title = _label(battle, TAN, true)
-	ui.b_text = _label(battle, CREAM, true)
+	ui.b_title = _label(battle, ICE, true)
+	ui.b_text = _label(battle, WHITE, true)
 	ui.b_text.rect_min_size = Vector2(640, 0)
 	ui.b_text.autowrap = true
-	ui.b_turn = _label(battle, TAN, true)
+	ui.b_turn = _label(battle, ICE, true)
 	var moves = _row(battle)
 	ui.attack = _button(moves, "Attack", "_on_attack")
 	ui.run = _button(moves, "Run away", "_on_run")
