@@ -77,6 +77,7 @@ func run():
 	network.PLAYING_OFFLINE = true
 	network.OWNED_ACTORS = []
 	network.STEAM_ID = 1
+	data.cosmetics_equipped = data.FALLBACK_COSM.duplicate(true)
 	stage = Spatial.new()
 	root.add_child(stage)
 	box(Vector3(60, 1, 60), Vector3(0, -0.5, 0), Color("6f8f5f"))
@@ -104,7 +105,7 @@ func run():
 	b.setup(lobby, 2, pb, hb)
 	yield(wait(1.0), "timeout")
 
-	ok(a.music.stream != null and a.music.stream.loop and abs(a.music.stream.get_length() - 39.51) < 0.05, "music loads and loops")
+	ok(a.streams.size() == a.TRACKS.size() and a.streams[0].loop and abs(a.streams[0].get_length() - 39.51) < 0.05, "music loads and loops")
 	ok(lobby[1].has("fishrpg_s") and lobby[2].has("fishrpg_s"), "both publish stats")
 
 	var camera = Camera.new()
@@ -119,7 +120,12 @@ func run():
 
 	a._select(3)
 	ok(a.ui.challenge.disabled and "No FishRPG" in a.ui.t_stats.text, "player without the mod: no stats, no challenge")
+	ok(a.ui.t_money.text == "$??" and is_instance_valid(a.ui.t_portrait.model), "player without the mod still has a portrait")
+	ok(is_instance_valid(a.ui.me_portrait.model) and not a.ui.me_portrait.model.is_in_group("player"), "portrait is not counted as a player")
+	ok(a._money(0) == "$0" and a._money(1234567) == "$1,234,567" and a._money(12650) == "$12,650", "money is written with commas")
 	a._select(2)
+	a._process(0.0)
+	ok(a.ui.me.rect_position.x + a.ui.me.rect_size.x < a.ui.target.rect_position.x, "their card sits to the right of mine")
 	ok(not a.ui.challenge.disabled and "Fish caught" in a.ui.t_stats.text, "mod player: stats and challenge")
 
 	a._on_challenge()
@@ -160,7 +166,7 @@ func run():
 	ok(a.ui.b_text.text.begins_with("Bob's ") and not a.ui.attack.disabled, "and back to Fayt")
 
 	var held = pb.global_transform.origin
-	pb.global_transform.origin += Vector3(1, 0, 1)
+	pb.global_transform.origin += Vector3(0.3, 0, 0.3)
 	yield(self, "idle_frame")
 	yield(self, "idle_frame")
 	ok(pb.global_transform.origin.distance_to(held) < 0.05, "pinned on the spot during battle")
@@ -172,6 +178,32 @@ func run():
 
 	ok(a._decode("garbage").empty() and a._decode("1|in|1|5|0|nope|9|0").fish.empty(), "bad data ignored")
 	ok(a._decode("1|in|1|5|0|%s|999999999|77" % fish[3]).fish.size <= globals.item_data[fish[3]]["file"].average_size * 6.0, "fish size clamped")
+
+	pb.sitting = true
+	a._select(2)
+	a._on_challenge()
+	yield(wait(0.6), "timeout")
+	var seat = pb.global_transform.origin
+	b._on_accept()
+	ok(b.phase == "idle" and b.ui.invite.visible and pb.global_transform.origin.distance_to(seat) < 0.05, "no accepting while sitting, invite stays")
+	pb.sitting = false
+	b._on_accept()
+	yield(wait(1.0), "timeout")
+	ok(a.phase == "battle" and b.phase == "battle", "standing up lets them accept")
+	pb.global_transform.origin += Vector3(4, 0, 0)
+	var moved = pb.global_transform.origin
+	yield(wait(1.0), "timeout")
+	ok(a.phase == "idle" and b.phase == "idle" and abs(pb.global_transform.origin.x - moved.x) < 0.05, "being teleported ends the battle")
+
+	a._select(2)
+	a._on_challenge()
+	yield(wait(0.6), "timeout")
+	b._on_accept()
+	yield(wait(1.0), "timeout")
+	pa.sitting = true
+	yield(wait(1.0), "timeout")
+	ok(a.phase == "idle" and b.phase == "idle", "sitting down ends the battle")
+	pa.sitting = false
 
 	a._select(2)
 	a._on_challenge()

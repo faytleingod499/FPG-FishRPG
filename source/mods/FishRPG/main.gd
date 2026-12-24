@@ -3,10 +3,16 @@ extends Node
 # and a joke turn based "fish battle". Players with the mod talk through their
 # own Steam lobby member data, so players without it see nothing unusual.
 
-const VERSION = "1.0.0"
+const VERSION = "1.1.0"
 const KEY_STATS = "fishrpg_s"
 const KEY_BATTLE = "fishrpg"
 const DIR = "res://mods/FishRPG/"
+# battle music, each cut to loop; every battle picks one (add new songs here and in pack.gd)
+const TRACKS = ["battle_music.oggdata"]
+const Portrait = preload("res://mods/FishRPG/portrait.gd")
+const CARD_GAP = 20.0
+# further than walking can get you in one frame: something else moved you
+const MOVED_DISTANCE = 1.0
 
 const CHAT_SCALE = 0.75
 const HOTBAR_SCALE = 0.7
@@ -47,6 +53,7 @@ var declined = {}
 var ui = {}
 var fish_nodes = []
 var music = null
+var streams = []
 var music_fade = 0.0
 var read_timer = 0.0
 var check_timer = 0.0
@@ -61,13 +68,14 @@ func _ready():
 	process_priority = 100
 	randomize()
 	music = AudioStreamPlayer.new()
-	var file = File.new()
-	if file.open(DIR + "battle_music.oggdata", File.READ) == OK:
-		var stream = AudioStreamOGGVorbis.new()
-		stream.data = file.get_buffer(file.get_len())
-		stream.loop = true
-		music.stream = stream
-		file.close()
+	for name in TRACKS:
+		var file = File.new()
+		if file.open(DIR + name, File.READ) == OK:
+			var stream = AudioStreamOGGVorbis.new()
+			stream.data = file.get_buffer(file.get_len())
+			stream.loop = true
+			streams.append(stream)
+			file.close()
 	if AudioServer.get_bus_index("Music") >= 0:
 		music.bus = "Music"
 	add_child(music)
@@ -143,6 +151,8 @@ func _process(delta):
 		_read_others()
 		_update_target_frame()
 
+	if (phase == "joined" or phase == "battle") and _left_battle():
+		_end_battle("You left the battle.", true)
 	if phase == "joined" or phase == "battle":
 		_hold_position()
 		_animate_fish()
@@ -189,8 +199,18 @@ func _layout():
 			var pivot = bar.rect_pivot_offset
 			ui.bar_back.rect_position = bar.rect_position + pivot + (box.position - pivot) * HOTBAR_SCALE
 			ui.bar_back.rect_size = box.size * HOTBAR_SCALE
-			ui.me.rect_position = Vector2(ui.bar_back.rect_position.x + ui.bar_back.rect_size.x + 16,
-				in_game.rect_size.y - ui.me.rect_size.y - 16)
+	_place_cards()
+
+
+func _place_cards():
+	var bottom = in_game.rect_size.y - 16
+	if ui.bar_back.visible:
+		bottom = ui.bar_back.rect_position.y - 12
+	var middle = in_game.rect_size.x * 0.5
+	for card in [ui.me, ui.target]:
+		card.rect_size = Vector2.ZERO
+	ui.me.rect_position = Vector2(middle - CARD_GAP * 0.5 - ui.me.rect_size.x, bottom - ui.me.rect_size.y)
+	ui.target.rect_position = Vector2(middle + CARD_GAP * 0.5, bottom - ui.target.rect_size.y)
 
 
 func _box(color, border, radius = 10, width = 3):
@@ -224,13 +244,23 @@ func _label(panel, color = CREAM, centered = false):
 	panel.get_node("rows").add_child(label)
 	return label
 
-func _bar(panel, color):
+func _bar(panel, color, mirrored = false):
 	var bar = ProgressBar.new()
 	bar.percent_visible = false
 	bar.rect_min_size = Vector2(260, 14)
 	bar.add_stylebox_override("bg", _box(Color("060b14"), INK, 4, 1))
 	bar.add_stylebox_override("fg", _box(color, INK, 4, 1))
-	panel.get_node("rows").add_child(bar)
+	if mirrored:
+		# fills from the right; containers reset scale, so it sits in a plain holder
+		var holder = Control.new()
+		holder.rect_min_size = bar.rect_min_size
+		holder.add_child(bar)
+		bar.rect_size = bar.rect_min_size
+		bar.rect_pivot_offset = bar.rect_min_size * 0.5
+		bar.rect_scale = Vector2(-1, 1)
+		panel.add_child(holder)
+	else:
+		panel.add_child(bar)
 	return bar
 
 func _button(parent, text, method):
@@ -249,6 +279,42 @@ func _button(parent, text, method):
 	button.connect("pressed", self, method)
 	parent.add_child(button)
 	return button
+
+func _text(parent, color, mirrored):
+	var label = Label.new()
+	label.add_color_override("font_color", color)
+	label.align = Label.ALIGN_RIGHT if mirrored else Label.ALIGN_LEFT
+	parent.add_child(label)
+	return label
+
+# portrait, name, level and money, then the bars; the other player's card is its mirror image
+func _card(panel, mirrored):
+	var card = {}
+	var body = HBoxContainer.new()
+	body.add_constant_override("separation", 12)
+	panel.get_node("rows").add_child(body)
+	card.portrait = Portrait.new()
+	body.add_child(card.portrait)
+	var info = VBoxContainer.new()
+	info.add_constant_override("separation", 3)
+	body.add_child(info)
+	if mirrored:
+		body.move_child(card.portrait, 1)
+	card.name = _text(info, CREAM, mirrored)
+	card.name.clip_text = true
+	card.name.rect_min_size = Vector2(260, 0)
+	var line = HBoxContainer.new()
+	info.add_child(line)
+	card.level = _text(line, TAN, mirrored)
+	card.money = _text(line, Color("f2d15c"), not mirrored)
+	card.level.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	card.money.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	if mirrored:
+		line.move_child(card.money, 0)
+	_bar(info, Color("9c3d3d"), mirrored).value = 100
+	card.xp = _bar(info, Color("5a87b5"), mirrored)
+	card.xp_text = _text(info, TAN, mirrored)
+	return card
 
 func _row(panel):
 	var row = HBoxContainer.new()
@@ -283,22 +349,30 @@ func _build_ui():
 
 	var me = _panel("Me")
 	ui.me = me
-	ui.me_name = _label(me)
-	ui.me_level = _label(me, TAN)
-	_bar(me, Color("9c3d3d")).value = 100
-	ui.me_xp = _bar(me, Color("5a87b5"))
-	ui.me_xp_text = _label(me, TAN)
+	var mine = _card(me, false)
+	ui.me_portrait = mine.portrait
+	ui.me_name = mine.name
+	ui.me_level = mine.level
+	ui.me_money = mine.money
+	ui.me_xp = mine.xp
+	ui.me_xp_text = mine.xp_text
 
 	var target = _panel("Target")
-	_place(target, 0.5, 0.0, true)
-	target.margin_top = 20
 	ui.target = target
-	ui.t_name = _label(target, CREAM, true)
-	ui.t_level = _label(target, TAN, true)
+	# the extras go above, so both cards' portraits and bars line up
 	ui.t_stats = _label(target, CREAM, true)
+	ui.t_stats.autowrap = true
+	ui.t_stats.rect_min_size = Vector2(376, 0)
 	var buttons = _row(target)
 	ui.challenge = _button(buttons, "Fish Battle!", "_on_challenge")
 	_button(buttons, "Close", "_on_close_target")
+	var theirs = _card(target, true)
+	ui.t_portrait = theirs.portrait
+	ui.t_name = theirs.name
+	ui.t_level = theirs.level
+	ui.t_money = theirs.money
+	ui.t_xp = theirs.xp
+	ui.t_xp_text = theirs.xp_text
 	target.hide()
 
 	var invite = _panel("Invite")
@@ -368,19 +442,32 @@ func _decode_stats(text):
 	if p.size() != 8 or p[0] != "1":
 		return {}
 	return {"level": int(clamp(int(p[1]), 1, 999)), "caught": int(max(int(p[3]), 0)),
-		"species": int(clamp(int(p[4]), 0, 999)), "money": int(max(int(p[5]), 0)),
+		"xp": int(max(int(p[2]), 0)), "species": int(clamp(int(p[4]), 0, 999)), "money": int(max(int(p[5]), 0)),
 		"best_id": p[6] if _is_fish(p[6]) else "", "best": clamp(float(p[7]), 0.0, 999999.0)}
+
+func _money(amount):
+	var digits = str(int(abs(amount)))
+	var out = ""
+	while digits.length() > 3:
+		out = "," + digits.right(digits.length() - 3) + out
+		digits = digits.left(digits.length() - 3)
+	return ("-$" if amount < 0 else "$") + digits + out
+
+func _show_xp(bar, label, level, xp):
+	var goal = max(1, PlayerData._get_xp_goal(level))
+	bar.max_value = goal
+	bar.value = xp
+	label.text = "XP %d / %d" % [xp, goal]
 
 func _update_unit_frame():
 	if not ui.has("me_name") or not is_instance_valid(player):
 		return
 	var title = _title_of(player)
 	ui.me_name.text = _name_of(_my_id()) + ("  <" + title + ">" if title != "" else "")
-	ui.me_level.text = "Level %d Fisher" % PlayerData.badge_level
-	var goal = max(1, PlayerData._get_xp_goal(PlayerData.badge_level))
-	ui.me_xp.max_value = goal
-	ui.me_xp.value = PlayerData.badge_xp
-	ui.me_xp_text.text = "XP %d / %d" % [PlayerData.badge_xp, goal]
+	ui.me_level.text = "Level %d" % PlayerData.badge_level
+	ui.me_money.text = _money(PlayerData.money)
+	_show_xp(ui.me_xp, ui.me_xp_text, PlayerData.badge_level, PlayerData.badge_xp)
+	ui.me_portrait.show_look(PlayerData.cosmetics_equipped)
 
 
 # ---------------------------------------------------------------- other players and clicking
@@ -454,15 +541,21 @@ func _update_target_frame():
 		return
 	var title = _title_of(others[target_id])
 	ui.t_name.text = _name_of(target_id) + ("  <" + title + ">" if title != "" else "")
+	ui.t_portrait.show_look(others[target_id].cosmetic_data)
 	var stats = _decode_stats(_read_member(target_id, KEY_STATS))
 	if stats.empty():
 		ui.t_level.text = "Level ??"
+		ui.t_money.text = "$??"
+		ui.t_xp.value = 0
+		ui.t_xp_text.text = "XP ??"
 		ui.t_stats.text = "No FishRPG mod: stats unknown"
 		ui.challenge.disabled = true
 		ui.challenge.text = "Fish Battle!"
 		return
-	ui.t_level.text = "Level %d Fisher" % stats.level
-	var text = "Fish caught: %d    Species: %d    Gold: $%d" % [stats.caught, stats.species, stats.money]
+	ui.t_level.text = "Level %d" % stats.level
+	ui.t_money.text = _money(stats.money)
+	_show_xp(ui.t_xp, ui.t_xp_text, stats.level, stats.xp)
+	var text = "Fish caught: %d    Species: %d" % [stats.caught, stats.species]
 	if stats.best_id != "":
 		text += "\nBiggest catch: %s (%.1f cm)" % [Globals.item_data[stats.best_id]["file"].item_name, stats.best]
 	ui.t_stats.text = text
@@ -511,6 +604,9 @@ func _set_phase(next):
 func _on_challenge():
 	if phase != "idle" or not _others().has(target_id):
 		return
+	if player.sitting:
+		PlayerData._send_notification("stand up before you start a fish battle")
+		return
 	foe_id = target_id
 	battle_id = 1 + randi() % 1000000000
 	am_challenger = true
@@ -522,6 +618,10 @@ func _on_challenge():
 func _on_accept():
 	if (phase != "idle" and phase != "ask") or not _others().has(invite_id):
 		ui.invite.hide()
+		return
+	if player.sitting:
+		# the invitation stays up, so they can stand and accept
+		PlayerData._send_notification("stand up to accept the fish battle")
 		return
 	foe_id = invite_id
 	battle_id = invite_bid
@@ -570,7 +670,9 @@ func _read_others():
 	var mine = not state.empty() and state.bid == battle_id and state.to == _my_id()
 
 	if phase == "ask":
-		if mine and state.verb == "in":
+		if mine and state.verb == "in" and player.sitting:
+			_end_battle("You sat down, so the battle was called off.", true)
+		elif mine and state.verb == "in":
 			foe_fish = state.fish
 			my_fish = _pick_fish()
 			my_attacks = 0
@@ -695,6 +797,12 @@ func _take_position(at, foe):
 	player.cam_base.rotation.y = atan2(back.x, back.z)
 	player.camera_zoom = max(player.camera_zoom, 7.0)
 
+# sat down, or teleported or seated by something else: let go instead of dragging them back
+func _left_battle():
+	var away = player.global_transform.origin - spot.origin
+	away.y = 0
+	return player.sitting or away.length() > MOVED_DISTANCE
+
 func _hold_position():
 	var pressing = false
 	for action in MOVE_ACTIONS:
@@ -754,8 +862,11 @@ func _animate_fish():
 func _start_music():
 	music_fade = 0.0
 	music.volume_db = -4.0
-	if music.stream:
-		music.play()
+	if streams.empty():
+		return
+	# the battle id is random and shared, so both fighters hear the same song
+	music.stream = streams[battle_id % streams.size()]
+	music.play()
 
 func _process_music(delta):
 	if music_fade <= 0.0:

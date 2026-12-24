@@ -1,0 +1,88 @@
+extends Control
+# A round portrait: a copy of a player's model, standing idle in its own little world.
+
+const SIZE = 104.0
+const RING = Color("d5aa73")
+const BACK = Color("9fd0e0")
+
+var viewport = null
+var model = null
+var shown = null
+
+
+func _init():
+	rect_min_size = Vector2(SIZE, SIZE)
+	size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	mouse_filter = Control.MOUSE_FILTER_IGNORE
+
+
+func _ready():
+	viewport = Viewport.new()
+	viewport.size = Vector2(256, 256)
+	viewport.own_world = true
+	viewport.transparent_bg = true
+	viewport.render_target_v_flip = true
+	viewport.handle_input_locally = false
+	viewport.gui_disable_input = true
+	viewport.render_target_update_mode = Viewport.UPDATE_DISABLED
+	add_child(viewport)
+	var env = WorldEnvironment.new()
+	env.environment = load("res://Assets/world_env.tres")
+	viewport.add_child(env)
+	var camera = Camera.new()
+	viewport.add_child(camera)
+	camera.projection = Camera.PROJECTION_ORTHOGONAL
+	camera.size = 2.55
+	# the player faces -Z, so look at them from there, a little to one side
+	var from = Vector3(0, 0.3, -6).rotated(Vector3.UP, deg2rad(18))
+	camera.look_at_from_position(from, Vector3(0, 0.3, 0), Vector3.UP)
+	camera.current = true
+
+	var picture = TextureRect.new()
+	picture.expand = true
+	picture.rect_size = Vector2(SIZE, SIZE)
+	picture.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	picture.texture = viewport.get_texture()
+	var shader = Shader.new()
+	shader.code = """shader_type canvas_item;
+uniform vec4 ring : hint_color;
+uniform vec4 back : hint_color;
+void fragment() {
+	float r = length(UV - vec2(0.5)) * 2.0;
+	vec4 model = texture(TEXTURE, UV);
+	vec3 color = mix(back.rgb, model.rgb, model.a);
+	color = mix(color, ring.rgb, smoothstep(0.88, 0.91, r));
+	COLOR = vec4(color, 1.0 - smoothstep(0.97, 1.0, r));
+}"""
+	var material = ShaderMaterial.new()
+	material.shader = shader
+	material.set_shader_param("ring", RING)
+	material.set_shader_param("back", BACK)
+	picture.material = material
+	add_child(picture)
+
+
+func show_look(cosmetics):
+	if not cosmetics is Dictionary or cosmetics.empty():
+		return
+	if shown != null and shown.hash() == cosmetics.hash() and is_instance_valid(model):
+		return
+	if not is_instance_valid(model):
+		model = load("res://Scenes/Entities/Player/player.tscn").instance()
+		model.controlled = false
+		model.dead_actor = true
+		model.delete_on_owner_disconnect = false
+		viewport.add_child(model)
+		# a picture, not a player: keep it out of the player lists and stop it falling
+		model.remove_from_group("player")
+		model.remove_from_group("actor")
+		model.set_physics_process(false)
+		model.set_process(false)
+	shown = cosmetics.duplicate(true)
+	model._update_cosmetics(cosmetics.duplicate(true))
+
+
+func _process(_delta):
+	var mode = Viewport.UPDATE_ALWAYS if is_visible_in_tree() else Viewport.UPDATE_DISABLED
+	if viewport.render_target_update_mode != mode:
+		viewport.render_target_update_mode = mode

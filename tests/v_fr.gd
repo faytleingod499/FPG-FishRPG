@@ -106,6 +106,7 @@ func run():
 	network.PLAYING_OFFLINE = true
 	network.OWNED_ACTORS = []
 	network.STEAM_ID = 1
+	data.cosmetics_equipped = data.FALLBACK_COSM.duplicate(true)
 	stage = Spatial.new()
 	root.add_child(stage)
 	var env = WorldEnvironment.new()
@@ -136,6 +137,12 @@ func run():
 	var ha = pa.hud
 	network.STEAM_USERNAME = "Fayt"
 	var hb = make_hud()
+	data.cosmetics_equipped["species"] = "species_cat"
+	var look = data.cosmetics_equipped.duplicate(true)
+	look["species"] = "species_dog"
+	look["primary_color"] = "pcolor_tan"
+	if globals.cosmetic_data.has(look["primary_color"]):
+		pb._update_cosmetics(look)
 	a = Spy.new()
 	b = Spy.new()
 	root.add_child(a)
