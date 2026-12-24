@@ -3,12 +3,14 @@ extends Node
 # and a joke turn based "fish battle". Players with the mod talk through their
 # own Steam lobby member data, so players without it see nothing unusual.
 
-const VERSION = "1.3.0"
+const VERSION = "1.4.0"
 const KEY_STATS = "fishrpg_s"
 const KEY_BATTLE = "fishrpg"
 const DIR = "res://mods/FishRPG/"
 # battle music, each cut to loop; every battle picks one (add new songs here and in pack.gd)
-const TRACKS = ["battle_music.oggdata", "battle_music_2.oggdata"]
+# [file, where the loop goes back to in seconds: anything before that is an intro played once]
+const TRACKS = [["battle_music.oggdata", 0.0], ["battle_music_2.oggdata", 0.0],
+	["battle_music_3.oggdata", 0.0], ["battle_music_4.oggdata", 3.380], ["battle_music_5.oggdata", 0.0]]
 const Portrait = preload("res://mods/FishRPG/portrait.gd")
 const CARD_GAP = 20.0
 # further than walking can get you in one frame: something else moved you
@@ -71,12 +73,13 @@ func _ready():
 	process_priority = 100
 	randomize()
 	music = AudioStreamPlayer.new()
-	for name in TRACKS:
+	for track in TRACKS:
 		var file = File.new()
-		if file.open(DIR + name, File.READ) == OK:
+		if file.open(DIR + track[0], File.READ) == OK:
 			var stream = AudioStreamOGGVorbis.new()
 			stream.data = file.get_buffer(file.get_len())
 			stream.loop = true
+			stream.loop_offset = track[1]
 			streams.append(stream)
 			file.close()
 	if AudioServer.get_bus_index("Music") >= 0:

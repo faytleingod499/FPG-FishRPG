@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.4.0
+- Three more battle music tracks, five in all.
+
 ## 1.3.0
 - Added a second battle music track.
 

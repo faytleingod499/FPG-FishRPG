@@ -106,13 +106,25 @@ func run():
 	yield(wait(1.0), "timeout")
 
 	ok(a.streams.size() == a.TRACKS.size() and a.streams[0].loop and abs(a.streams[0].get_length() - 39.51) < 0.05, "music loads and loops")
-	ok(a.streams.size() == 2 and a.streams[1].loop and abs(a.streams[1].get_length() - 64.66) < 0.05, "second song loads and loops")
+	ok(a.streams.size() == 5 and a.streams[1].loop and abs(a.streams[1].get_length() - 64.66) < 0.05, "second song loads and loops")
+	var lengths = [39.51, 64.66, 56.23, 109.66, 54.52]
+	var right = a.streams.size() == 5
+	for i in a.streams.size():
+		right = right and a.streams[i].loop and abs(a.streams[i].get_length() - lengths[i]) < 0.05
+		right = right and abs(a.streams[i].loop_offset - (3.38 if i == 3 else 0.0)) < 0.001
+	ok(right, "all five songs load, loop, and only the fourth has an intro")
 	var heard = []
 	for id in [10, 11]:
 		a.battle_id = id
 		a._start_music()
 		heard.append(a.music.stream)
 	ok(heard[0] != heard[1], "the battle number picks the song")
+	var picked = {}
+	for id in range(100, 105):
+		a.battle_id = id
+		a._start_music()
+		picked[a.music.stream] = true
+	ok(picked.size() == 5, "every song can come up")
 	a.music.stop()
 	ok(lobby[1].has("fishrpg_s") and lobby[2].has("fishrpg_s"), "both publish stats")
 
