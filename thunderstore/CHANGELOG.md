@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.8.1
+- Minimap recognizes more kinds of water, and writes fishrpg_minimap.txt in the game folder to help find wrong ones.
+
 ## 1.8.0
 - New Fish button: swap your fighter on your turn without losing the turn.
 

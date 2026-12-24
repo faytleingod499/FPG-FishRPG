@@ -1,6 +1,6 @@
 {
     "name": "FishRPG",
-    "version_number": "1.8.0",
+    "version_number": "1.8.1",
     "website_url": "https://github.com/faytleingod499/FPG-FishRPG",
     "description": "MMORPG style screen: smaller chat and hotbar, portrait frames, click players to see stats, and challenge them to a very serious fish battle. This mod was coded with AI.",
     "dependencies": [

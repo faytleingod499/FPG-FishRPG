@@ -113,6 +113,65 @@ func _check(zone):
 		pending = look
 
 
+# by its name, by the game's water script above it, or by its material's file
+func _is_water(node, zone):
+	if "water" in str(zone.get_path_to(node)).to_lower():
+		return true
+	var up = node
+	while up != null and up != zone:
+		if up.has_method("_mat_check"):
+			return true
+		up = up.get_parent()
+	for material in _materials(node):
+		var file = material.resource_path
+		if material is ShaderMaterial and material.shader != null:
+			file += " " + material.shader.resource_path
+		if "water" in file.to_lower():
+			return true
+	return false
+
+
+func _materials(node):
+	var mesh = node.mesh if node is MeshInstance else node.multimesh.mesh
+	var found = [node.material_override]
+	if node is MeshInstance:
+		for i in node.get_surface_material_count():
+			found.append(node.get_surface_material(i))
+	if mesh != null:
+		for i in mesh.get_surface_count():
+			found.append(mesh.surface_get_material(i))
+	while found.has(null):
+		found.erase(null)
+	return found
+
+
+# A list of the big flat surfaces and the water, to find out what a player's map is
+# made of when it comes out wrong. Rewritten each time the main map is photographed.
+func _report(zone, nodes):
+	var lines = ["FishRPG minimap report", "zone " + str(zone.get_path())]
+	for node in nodes:
+		var box = node.global_transform.xform(node.get_aabb())
+		if box.size.y > 1.0 or max(box.size.x, box.size.z) < 6.0 or "ocean" in str(zone.get_path_to(node)).to_lower():
+			continue
+		var files = []
+		for material in _materials(node):
+			var file = material.resource_path
+			if material is ShaderMaterial and material.shader != null:
+				file += " shader=" + material.shader.resource_path
+			elif material is SpatialMaterial:
+				file += " color=" + material.albedo_color.to_html(false)
+			files.append(file)
+		lines.append("mesh %s | water=%s shown=%s y=%.1f size=%.0fx%.0f at=%.0f,%.0f | %s" % [zone.get_path_to(node), _is_water(node, zone), node.is_visible_in_tree(), box.position.y, box.size.x, box.size.z, box.position.x, box.position.z, files])
+	for group in ["water", "valid_water"]:
+		for node in get_tree().get_nodes_in_group(group):
+			lines.append("%s %s" % [group, node.get_path()])
+	var file = File.new()
+	if file.open("user://fishrpg_minimap.txt", File.WRITE) == OK:
+		for line in lines:
+			file.store_line(line)
+		file.close()
+
+
 func _photograph(zone):
 	busy = true
 	var name = zone_name
@@ -128,6 +187,8 @@ func _photograph(zone):
 	var back = SEA
 	var nodes = _meshes(zone)
 	var look = _look(nodes)
+	if name == "main_zone":
+		_report(zone, nodes)
 	for node in nodes:
 		var path = str(zone.get_path_to(node)).to_lower()
 		# the open sea is the background colour
@@ -147,7 +208,7 @@ func _photograph(zone):
 		else:
 			copy = MultiMeshInstance.new()
 			copy.multimesh = node.multimesh
-		copy.material_override = flat if "water" in path else node.material_override
+		copy.material_override = flat if _is_water(node, zone) else node.material_override
 		copy.transform = node.global_transform
 		viewport.add_child(copy)
 		# seabeds and sky shells would stretch the picture far past the land
