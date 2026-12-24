@@ -84,6 +84,8 @@ func show_look(cosmetics):
 				child.visible = false
 	shown = cosmetics.duplicate(true)
 	model._update_cosmetics(cosmetics.duplicate(true))
+	# the face starts out blushing; the game normally hides that unless you're drunk
+	model.face._show_blush(false)
 
 
 # Point the camera from where the character's own bones are, so it is in front of
@@ -108,8 +110,7 @@ func _aim():
 	var size = space.basis.y.length()
 	var target = space.xform(skeleton.get_bone_global_pose(hips).origin) + Vector3.UP * LIFT * size
 	camera.size = VIEW * size
-	# a little to one side
-	camera.look_at_from_position(target + front.rotated(Vector3.UP, deg2rad(18)) * 6.0, target, Vector3.UP)
+	camera.look_at_from_position(target + front * 6.0, target, Vector3.UP)
 
 
 func _process(_delta):

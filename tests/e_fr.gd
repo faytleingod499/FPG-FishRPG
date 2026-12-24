@@ -144,6 +144,7 @@ func run():
 	ok(is_instance_valid(a.ui.me_portrait.model) and not a.ui.me_portrait.model.is_in_group("player"), "portrait is not counted as a player")
 	var pic = a.ui.me_portrait
 	ok(not pic.model.get_node("bobber").visible, "no bobber in the portrait")
+	ok(not pic.model.face.get_node("blush").visible, "no blush in the portrait")
 	pic.model.get_node("body").transform = Transform()
 	pic._aim()
 	var bones = pic.model.get_node("body/player_body/Armature/Skeleton")

@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.5.3
+- Portraits look straight ahead and no longer blush.
+
 ## 1.5.2
 - The minimap updates when the map changes, such as snow turning on or off.
 
